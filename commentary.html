@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agni Commentary</title>
+<meta name="claude:search" content="Phone app for Agni 5.0 commentators: pick the event and match, tap quick buttons like Six, Goal or Wicket, add the player's name and post a one-line update that pops up live on the fest website for everyone. Dark fire-themed mobile composer with a feed of posted lines, like a live-blog tool for a sports day.">
+<meta name="theme-color" content="#0b0605">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+/*
+VOICE   A commentator's mic: one hand, one line, send. Nothing slows the post.
+IDEA    The fest's live wire: quick-call buttons like a scorer's pad, a line preview, a Post button.
+PICTURE The line being written is the picture; the posted feed sits under it.
+COLOUR  Charred black, crimson for Post, gold for big moments.
+TYPE    Big Shoulders for buttons and event names, Schibsted Grotesk for the lines.
+LAYOUT  Phone-first single column (max 640px), sticky composer, feed below.
+*/
+:root{color-scheme:dark;--bg:#0b0605;--plate:#1a0f0c;--plate2:#22130f;--line:#3d2219;--line2:#6b3322;--bone:#f5e8dc;--ash:#bda79a;--dim:#978074;--red:#e0262b;--deep:#9a1015;--flame:#f36a1c;--gold:#ffc85e;--ok:#5fd07c;
+  --num:"Big Shoulders Display","Arial Narrow",sans-serif;--body:"Schibsted Grotesk",system-ui,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--bone);font:16px/1.5 var(--body);overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{max-width:640px;margin:0 auto;padding:0 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{position:sticky;top:0;z-index:10;background:rgba(11,6,5,.96);backdrop-filter:blur(8px);margin:0 -16px;padding:10px 16px;border-bottom:1px solid rgba(107,51,34,.6);display:flex;align-items:center;gap:10px}
+.top img{width:22px}
+.top h1{flex:1;margin:0;font:800 22px/1.05 var(--num);letter-spacing:.02em}
+.top h1 small{display:block;font:500 12.5px/1.3 var(--body);color:var(--dim);letter-spacing:0}
+.top a{color:var(--flame);font:700 14px/1 var(--body);min-height:44px;display:flex;align-items:center}
+.lbl{display:block;font:700 14px/1.2 var(--body);color:var(--ash);margin:16px 0 8px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--line2);background:var(--plate);color:var(--ash);font:600 16px/1 var(--num);letter-spacing:.02em;padding:9px 12px;min-height:42px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:linear-gradient(180deg,#ffd27a,#f39a2c);color:#2a1300;border-color:var(--gold)}
+select,input[type=text],textarea{width:100%;min-height:48px;background:#0f0806;border:1px solid var(--line2);padding:11px 13px;font-size:16px;border-radius:0}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--flame);box-shadow:0 0 0 3px rgba(243,106,28,.25)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.names{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.names button{border:1px dashed var(--line2);background:none;color:var(--ash);font:600 14px/1 var(--body);padding:8px 10px;min-height:36px;cursor:pointer}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.quick button{min-height:54px;border:1px solid var(--line2);background:linear-gradient(180deg,var(--plate2),var(--plate));color:var(--bone);font:800 18px/1.05 var(--num);letter-spacing:.02em;cursor:pointer;padding:6px}
+.quick button.big{border-color:#8a5a1a;color:var(--gold)}
+.quick button:active{transform:scale(.97)}
+textarea{min-height:92px;resize:vertical;line-height:1.45;font-size:17px}
+.count{font-size:13px;color:var(--dim);text-align:right;margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ash);margin:10px 0;cursor:pointer;min-height:40px}
+.chk input{width:20px;height:20px;accent-color:var(--gold)}
+.btn{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:58px;padding:0 24px;border:0;background:none;color:#fff;font:800 22px/1 var(--num);letter-spacing:.03em;cursor:pointer}
+.btn::before,.btn::after{content:"";position:absolute;z-index:-1;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,16px 100%,0 50%)}
+.btn::before{inset:0;background:linear-gradient(180deg,#ffb36a,#e0262b 60%,#7d0b10)}
+.btn::after{inset:2px;background:linear-gradient(180deg,#f8822f,#d61e24 52%,#9a1015)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{filter:grayscale(.8) brightness(.6);cursor:not-allowed}
+.preview{margin:12px 0 0;padding:12px 14px;border-left:3px solid var(--flame);background:rgba(243,106,28,.08);font-size:15px}
+.preview small{display:block;color:var(--dim);font-size:12.5px;margin-bottom:3px}
+.preview.key{border-color:var(--gold);background:rgba(255,200,94,.1)}
+.feed-h{display:flex;justify-content:space-between;align-items:baseline;font:800 20px/1 var(--num);letter-spacing:.02em;margin:26px 0 8px}
+.feed-h small{font:500 13px/1 var(--body);color:var(--dim)}
+.post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.post small{color:var(--dim);font-size:12.5px}
+.post p{margin:0;font-size:15.5px}
+.post.key p{color:var(--gold);font-weight:700}
+.post button{grid-row:1/3;grid-column:2;align-self:center;border:1px solid var(--line2);background:none;color:var(--ash);min-height:40px;padding:0 10px;cursor:pointer;font:600 13.5px/1 var(--body)}
+.post button:hover{color:#ff8a7a;border-color:#ff8a7a}
+.empty{padding:28px 12px;text-align:center;color:var(--ash);border:1px dashed var(--line)}
+.toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;background:var(--gold);color:#2a1300;font:700 15px/1.3 var(--body);padding:12px 16px;max-width:min(92vw,460px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast button{margin-left:10px;border:0;background:none;color:#7a1d00;font-weight:800;text-decoration:underline;cursor:pointer;pointer-events:auto}
+</style>
+</head>
+<body data-staff="comm">
+<script>window.AGNI_USES=['agni5-comm-v1'];</script>
+<script src="sync.js"></script>
+<script src="staff-gate.js"></script>
+<div class="app">
+  <header class="top"><a href="index.html" aria-label="Agni website home" style="display:flex"><img src="img/agni-flame-sm.png" alt=""></a><h1>Agni Commentary<small>Every line you post pops up live on the website</small></h1><a href="index.html#live">Website</a></header>
+
+  <label class="lbl" for="text" style="margin-top:20px">What just happened?</label>
+  <textarea id="text" maxlength="160" placeholder="Sanket smashes a six over long-on!"></textarea>
+  <div class="count" id="count">0 / 160</div>
+  <div style="margin-top:10px"><button class="btn" type="button" id="post" disabled>Post live</button></div>
+
+  <div class="feed-h"><span>Posted</span><small id="feedN"></small></div>
+  <div id="feed"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const KEY = 'agni5-comm-v1';
+/* lines with big-moment words show in gold on the website, by themselves */
+const BIG = /\b(six|goal|wicket|ace|checkmate|champions?|wins?|won|winners?|knock(ed)? out|red card|penalty|dunk|perfect|clutch|chicken dinner|encore|ovation|results)\b/i;
+let S = { lines:[], names:[] };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = Object.assign(S, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let lastDeleted = null;
+const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+function renderBox() { $('#count').textContent = `${$('#text').value.length} / 160`; $('#post').disabled = !$('#text').value.trim(); }
+function renderFeed() {
+  $('#feedN').textContent = S.lines.length ? `${S.lines.length} ${S.lines.length === 1 ? "line" : "lines"}` : '';
+  $('#feed').innerHTML = S.lines.length ? S.lines.slice(0, 40).map(l => `<div class="post${l.key ? ' key' : ''}"><small>${ago(l.t)}</small><p>${esc(l.text)}</p><button type="button" data-del="${l.id}" aria-label="Delete this line">Delete</button></div>`).join('')
+    : '<p class="empty">Nothing posted yet. Your first line shows up on the website straight away.</p>';
+}
+let tT;
+function toast(msg, undo) { const t = $('#toast'); t.innerHTML = esc(msg) + (undo ? ' <button type="button" id="undoDel">Undo</button>' : ''); t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), 3500); }
+function post() {
+  const text = $('#text').value.trim(); if (!text) return;
+  S.lines.unshift({ id: Date.now().toString(36), t: Date.now(), ev:'general', match:'', text, key: BIG.test(text) ? 1 : 0 });
+  S.lines = S.lines.slice(0, 200); save();
+  $('#text').value = ''; renderBox(); renderFeed();
+  toast('Posted. It’s on the website now.'); $('#text').focus();
+}
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#post')) return post();
+  const d = t.closest('[data-del]'); if (d) { const i = S.lines.findIndex(l => l.id === d.dataset.del); lastDeleted = { line: S.lines[i], i }; S.lines.splice(i, 1); save(); renderFeed(); toast('Line deleted from the website.', true); return; }
+  if (t.closest('#undoDel') && lastDeleted) { S.lines.splice(lastDeleted.i, 0, lastDeleted.line); lastDeleted = null; save(); renderFeed(); $('#toast').classList.remove('show'); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'text') renderBox(); });
+/* Enter posts; Shift+Enter makes a new line */
+$('#text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); post(); } });
+addEventListener('storage', e => { if (e.key !== KEY) return; try { const n = JSON.parse(e.newValue); if (n) S = Object.assign({ lines:[], names:[] }, n); } catch (x) { return; } renderFeed(); });
+renderFeed(); renderBox();
+setInterval(renderFeed, 30000);
+}
+</script>
+</body>
+</html>

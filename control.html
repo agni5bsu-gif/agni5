@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agni Control room</title>
+<meta name="claude:search" content="Phone app for Agni 5.0 organisers to run the fest website: update live match scores and status, move or delay schedule items, and record results and point adjustments for the batch leaderboard. Changes show up on the website straight away.">
+<meta name="theme-color" content="#0b0605">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+/*
+VOICE   The fest's switchboard: big targets, one job per screen, nothing to read twice.
+LAYOUT  Phone-first single column (max 680px). Three tabs: Live, Schedule, Leaderboard.
+COLOUR  Charred black, crimson for actions, gold for live and results.
+*/
+:root{color-scheme:dark;--bg:#0b0605;--plate:#1a0f0c;--plate2:#22130f;--line:#3d2219;--line2:#6b3322;--bone:#f5e8dc;--ash:#bda79a;--dim:#978074;--red:#e0262b;--flame:#f36a1c;--gold:#ffc85e;--ok:#5fd07c;
+  --num:"Big Shoulders Display","Arial Narrow",sans-serif;--body:"Schibsted Grotesk",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--bone);font:16px/1.5 var(--body);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{max-width:680px;margin:0 auto;padding:0 16px 60px}
+.top{position:sticky;top:0;z-index:10;background:rgba(11,6,5,.96);backdrop-filter:blur(8px);margin:0 -16px;padding:10px 16px 0;border-bottom:1px solid rgba(107,51,34,.6)}
+.top-row{display:flex;align-items:center;gap:10px}
+.top img{width:22px}
+.top h1{flex:1;margin:0;font:800 22px/1.05 var(--num);letter-spacing:.02em}
+.top h1 small{display:block;font:500 12.5px/1.3 var(--body);color:var(--dim);letter-spacing:0}
+.top a{color:var(--flame);font:700 14px/1 var(--body);min-height:44px;display:flex;align-items:center}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
+.tabs button{border:0;background:none;color:var(--ash);font:800 18px/1 var(--num);letter-spacing:.03em;padding:12px 4px 13px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--gold);border-color:var(--gold)}
+h2{font:800 24px/1.1 var(--num);letter-spacing:.02em;margin:22px 0 10px}
+h3{font:800 19px/1.1 var(--num);letter-spacing:.02em;margin:18px 0 8px;color:var(--ash)}
+.muted{color:var(--dim)}
+.note{font-size:14.5px;color:var(--dim);margin:0 0 12px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--line2);background:var(--plate);color:var(--ash);font:600 16px/1 var(--num);letter-spacing:.02em;padding:9px 12px;min-height:42px;cursor:pointer;white-space:nowrap;border-radius:4px}
+.chip[aria-pressed=true]{background:linear-gradient(180deg,#ffd27a,#f39a2c);color:#2a1300;border-color:var(--gold)}
+label.lbl{display:block;font:700 14px/1.2 var(--body);color:var(--ash);margin:12px 0 6px}
+select,input[type=text],input[type=time],input[type=number]{width:100%;min-height:48px;background:#0f0806;border:1px solid var(--line2);padding:10px 12px;font-size:16px;border-radius:4px}
+select:focus,input:focus{outline:none;border-color:var(--flame);box-shadow:0 0 0 3px rgba(243,106,28,.25)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:0 18px;border:0;border-radius:6px;background:linear-gradient(180deg,#f8822f,#d61e24 55%,#9a1015);color:#fff;font:800 20px/1 var(--num);letter-spacing:.03em;cursor:pointer;margin-top:12px}
+.btn.ghost{background:var(--plate);border:1px solid var(--line2);color:var(--ash)}
+.btn.gold{background:linear-gradient(180deg,#ffd97a,#e59b25 60%,#b06a12);color:#2a1300}
+.btn:active{transform:translateY(1px)}
+.btn.sm{min-height:42px;font-size:17px;width:auto;margin:0}
+.card{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--plate);padding:12px 14px;margin-bottom:8px;border-radius:6px;cursor:pointer}
+.card:hover{border-color:var(--line2)}
+.card .t{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--dim)}
+.card .m{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;font:800 21px/1.1 var(--num);letter-spacing:.02em}
+.card .m b{color:var(--gold);font-weight:900}
+.live-tag{display:inline-flex;align-items:center;gap:5px;background:#c41f17;color:#fff;font:800 12.5px/1 var(--num);letter-spacing:.06em;padding:4px 6px;border-radius:3px}
+.live-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.tagn{display:inline-block;font:700 12px/1 var(--body);padding:4px 6px;border-radius:3px;background:rgba(255,200,94,.14);color:var(--gold)}
+.tagn.cancelled{background:rgba(224,38,43,.18);color:#ff8a7a}
+/* scoreboard */
+.board{border:1px solid var(--line2);background:linear-gradient(180deg,var(--plate2),var(--plate));padding:14px;border-radius:8px}
+.board .head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--ash)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.team{text-align:center;border:1px solid var(--line);border-radius:6px;padding:10px 8px;background:#120a08}
+.team .n{font:800 24px/1 var(--num);letter-spacing:.02em}
+.team .s{font:900 64px/1 var(--num);color:var(--gold);margin:6px 0 8px}
+.team .pm{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.team .pm button{min-height:52px;border:1px solid var(--line2);border-radius:6px;background:var(--plate2);color:var(--bone);font:800 22px/1 var(--num);cursor:pointer}
+.team .pm button.plus{background:linear-gradient(180deg,#f8822f,#c41f17);border-color:#f36a1c;color:#fff}
+.team .pm .wide{grid-column:span 2}
+.row-in{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.feed{margin-top:8px}
+.feed p{margin:0;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.feed small{color:var(--dim);margin-right:6px}
+.back{border:0;background:none;color:var(--flame);font:700 15px/1 var(--body);padding:12px 0;cursor:pointer}
+/* schedule */
+.si{display:grid;grid-template-columns:64px 1fr;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 2px;cursor:pointer}
+.si .tm{font:800 22px/1 var(--num);color:var(--gold)}
+.si .tm s{display:block;font-size:13px;color:var(--dim)}
+.si .ti{font-weight:600}
+.si .vn{font-size:13.5px;color:var(--dim)}
+.si.cancelled .ti{text-decoration:line-through;opacity:.7}
+.edit{border:1px solid var(--line2);background:var(--plate);padding:12px;border-radius:6px;margin:6px 0 12px}
+/* leaderboard */
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{font:700 12.5px/1 var(--body);color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.tbl td:last-child,.tbl th:last-child{text-align:right}
+.tbl td b{font:800 19px/1 var(--num);color:var(--gold)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.item button{border:1px solid var(--line2);background:none;color:var(--ash);min-height:38px;padding:0 10px;border-radius:4px;cursor:pointer}
+.item button:hover{color:#ff8a7a;border-color:#ff8a7a}
+.empty{padding:18px 12px;text-align:center;color:var(--ash);border:1px dashed var(--line);border-radius:6px}
+.err{color:#ff8a7a;font-size:14px;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;background:var(--gold);color:#2a1300;font:700 15px/1.3 var(--body);padding:12px 16px;max-width:min(92vw,460px);border-radius:6px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-staff="control">
+<script>window.AGNI_USES=['agni5-ctrl-v1','agni5-snap-v1'];</script>
+<script src="sync.js"></script>
+<script src="staff-gate.js"></script>
+<div class="app">
+  <header class="top">
+    <div class="top-row"><a href="index.html" aria-label="Agni website home" style="display:flex"><img src="img/agni-flame-sm.png" alt=""></a><h1>Agni Control room<small>Changes show on the website straight away</small></h1><a href="index.html#live">Website</a></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-live" aria-selected="true" data-tab="live">Live</button>
+      <button role="tab" id="t-sched" aria-selected="false" data-tab="sched">Schedule</button>
+      <button role="tab" id="t-lb" aria-selected="false" data-tab="lb">Leaderboard</button>
+    </div>
+  </header>
+  <main id="main" role="tabpanel"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* phone back button / back swipe: close the open screen first, then leave */
+const NAV = { n:0, skip:0 };
+const navPush = () => { history.pushState({ app:1 }, ''); NAV.n++; };
+const navBack = () => { if (NAV.n) { NAV.n--; NAV.skip++; history.back(); } };
+addEventListener('popstate', () => { if (NAV.skip) { NAV.skip--; return; } if (!NAV.n) return; NAV.n--; onBack(); });
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const CKEY = 'agni5-ctrl-v1', SNAPKEY = 'agni5-snap-v1';
+const EVN = Object.fromEntries(EVENTS.map(e => [e.id, e]));
+const DAYS = FEST.days;
+const dayLabel = id => (DAYS.find(d => d.id === id) || {}).label || id;
+
+/* store */
+let C = { m:{}, extra:[], sched:{}, add:[], results:[], adj:[] };
+let SNAP = null;
+function load() {
+  try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c) C = Object.assign({ m:{}, extra:[], sched:{}, add:[], results:[], adj:[] }, c); } catch (e) { /* ignore */ }
+  try { SNAP = JSON.parse(localStorage.getItem(SNAPKEY)); } catch (e) { SNAP = null; }
+}
+const save = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch (e) { toast('Could not save on this phone'); } };
+load();
+
+/* built-in copy of the fest plan (same as the website's), used when this phone hasn't opened the website */
+function planMatches() {
+  const out = MATCHES.map(m => ({ ...m, feed:[...(m.feed || [])] }));
+  Object.keys(BRACKETS).forEach(key => BRACKETS[key].rounds.forEach((r, ri) => r.games.forEach((g, gi) => {
+    if (g[0] && g[1] && g[4] === 'upcoming' && !out.some(m => m.ev === key && [m.a, m.b].sort().join() === [g[0], g[1]].sort().join()))
+      out.push({ id:`m-${key}-${ri}-${gi}`, ev:key, round:SINGULAR[r.name] + (r.games.length > 1 ? ` ${gi + 1}` : ''), a:g[0], b:g[1], sa:0, sb:0, status:'upcoming', clock:'', venue:(EVN[key] || {}).venue || '', day:r.day, time:r.times[gi], feed:[] });
+  })));
+  return out;
+}
+function planSched() {
+  const ms = planMatches();
+  return [
+    ...CEREMONIES.map(c => ({ key:`c:${c.day}:${c.time}:${c.title}`, day:c.day, time:c.time, title:c.title, venue:c.venue, cat:c.cat })),
+    ...EVENTS.filter(e => e.format !== 'knockout').map(e => ({ key:`e:${e.id}`, day:e.day, time:e.time, title: e.format === 'judged' ? e.name : `${e.name}, round 1`, venue:e.venue, cat:e.cat })),
+    ...ms.map(m => ({ key:m.id, day:m.day, time:m.time, title:`${(EVN[m.ev] || {}).name || m.ev} · ${m.round}: ${m.a} vs ${m.b}`, venue:m.venue, cat:(EVN[m.ev] || {}).cat })),
+    ...Object.keys(BRACKETS).flatMap(key => BRACKETS[key].rounds.flatMap((r, ri) => r.games.map((g, gi) => (g[0] && g[1] && g[4] === 'upcoming') || ms.some(m => m.id === `m-${key}-${ri}-${gi}`) ? null : ({
+      key:`b:${key}:${ri}:${gi}`, day:r.day, time:r.times[gi], title:`${(EVN[key] || {}).name || key} · ${SINGULAR[r.name]}${r.games.length > 1 ? ` ${gi + 1}` : ''}: ${g[0] || 'TBD'} vs ${g[1] || 'TBD'}`, venue:(EVN[key] || {}).venue, cat:(EVN[key] || {}).cat })).filter(Boolean)))
+  ];
+}
+function planTable() {
+  const official = new Set(C.results.map(r => r.ev));
+  const res = [...C.results, ...RESULTS.filter(r => !official.has(r.ev))];
+  const rows = BATCHES.map(b => ({ b, g:0, s:0, b3:0, adj: C.adj.filter(a => a.b === b).reduce((x, a) => x + (+a.pts || 0), 0) }));
+  const R = Object.fromEntries(rows.map(r => [r.b, r]));
+  res.forEach(r => { if (R[r.p[0]]) R[r.p[0]].g++; if (R[r.p[1]]) R[r.p[1]].s++; if (r.p[2] && R[r.p[2]]) R[r.p[2]].b3++; });
+  rows.forEach(r => { r.pts = r.g * POINTS.g + r.s * POINTS.s + r.b3 * POINTS.b + r.adj; });
+  return rows.sort((a, b) => b.pts - a.pts || b.g - a.g);
+}
+/* matches: the website's list, with the control room's changes on top */
+function matches() {
+  const base = SNAP ? SNAP.matches : planMatches();
+  const all = [...base];
+  C.extra.forEach(x => { if (!all.some(m => m.id === x.id)) all.push({ sa:0, sb:0, status:'upcoming', clock:'', feed:[], ...x }); });
+  return all.map(m => C.m[m.id] ? { ...m, ...C.m[m.id] } : m);
+}
+const matchById = id => matches().find(m => m.id === id);
+function setMatch(m, patch) {
+  const cur = C.m[m.id] || { sa:m.sa, sb:m.sb, status:m.status, clock:m.clock, feed:(m.feed || []).slice(0, 12) };
+  C.m[m.id] = Object.assign(cur, patch); save();
+}
+function feedPush(m, text, key) {
+  const cur = matchById(m.id), feed = [{ t: cur.clock || 'Now', at: Date.now(), x:text, k: key ? 1 : 0 }, ...(cur.feed || [])].slice(0, 30);
+  setMatch(cur, { feed });
+}
+
+/* ui */
+let tab = 'live', openId = null, schedDay = (DAYS[0] || {}).id, editKey = null, endAsk = false, adding = false, schedAdding = false;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; openId = null; editKey = null; adding = schedAdding = false; render(); }));
+function render() {
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#main').setAttribute('aria-labelledby', { live:'t-live', sched:'t-sched', lb:'t-lb' }[tab]);
+  $('#main').innerHTML = tab === 'live' ? liveView() : tab === 'sched' ? schedView() : lbView();
+}
+const opt = (v, n, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(n)}</option>`;
+const batchSel = (id, sel, blank) => `<select id="${id}">${blank ? opt('', blank, sel) : ''}${BATCHES.map(b => opt(b, b, sel)).join('')}</select>`;
+
+/* ---------- LIVE ---------- */
+const STEPS = { basketball:[1, 2], 'box-cricket':[1, 4, 6] };
+function liveView() {
+  if (openId) return matchView(matchById(openId));
+  const ms = matches(), live = ms.filter(m => m.status === 'live'), up = ms.filter(m => m.status === 'upcoming').sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)), done = ms.filter(m => m.status === 'done');
+  const card = m => `<button class="card" type="button" data-open="${esc(m.id)}"><span class="t"><span>${esc(EVN[m.ev]?.name || m.ev)} · ${esc(m.round)}</span>${m.status === 'live' ? `<span class="live-tag">Live${m.clock ? ' · ' + esc(m.clock) : ''}</span>` : m.status === 'done' ? '<span>Finished</span>' : `<span>${esc(dayLabel(m.day))} · ${esc(m.time)}</span>`}</span>
+    <span class="m"><span>${esc(m.a)}</span>${m.status === 'upcoming' ? '<span class="muted">vs</span>' : `<b>${m.sa} – ${m.sb}</b>`}<span>${esc(m.b)}</span></span></button>`;
+  return `<h2>Live now</h2>${live.map(card).join('') || '<p class="empty">No matches running. Start one from the list below.</p>'}
+    <h2>Up next</h2>${up.slice(0, 12).map(card).join('') || '<p class="empty">Nothing scheduled.</p>'}
+    ${adding ? addMatchForm() : '<button class="btn ghost" type="button" data-act="add-open">Add a match</button>'}
+    ${done.length ? `<h2>Finished</h2>${done.map(card).join('')}` : ''}`;
+}
+function addMatchForm() {
+  return `<div class="edit"><h3 style="margin-top:0">Add a match</h3>
+    <label class="lbl" for="am-ev">Event</label><select id="am-ev">${EVENTS.filter(e => e.type !== 'act').map(e => opt(e.id, e.name)).join('')}</select>
+    <label class="lbl" for="am-r">Round</label><input id="am-r" type="text" placeholder="Quarter-final 1" maxlength="40">
+    <div class="grid2"><div><label class="lbl" for="am-a">Batch A</label>${batchSel('am-a', '', 'Choose')}</div><div><label class="lbl" for="am-b">Batch B</label>${batchSel('am-b', '', 'Choose')}</div></div>
+    <div class="grid2"><div><label class="lbl" for="am-d">Day</label><select id="am-d">${DAYS.map(d => opt(d.id, d.label, schedDay)).join('')}</select></div><div><label class="lbl" for="am-t">Time</label><input id="am-t" type="time" value="12:00"></div></div>
+    <label class="lbl" for="am-v">Venue</label><input id="am-v" type="text" placeholder="BSU Sports Ground" maxlength="50">
+    <p class="err" id="am-err" hidden></p>
+    <div class="grid2"><button class="btn" type="button" data-act="add-save">Add match</button><button class="btn ghost" type="button" data-act="add-cancel">Cancel</button></div></div>`;
+}
+function matchView(m) {
+  if (!m) { openId = null; return liveView(); }
+  const steps = STEPS[m.ev] || [1];
+  const side = k => `<div class="team"><div class="n">${esc(m[k])}</div><div class="s" aria-live="polite">${m['s' + k]}</div>
+    <div class="pm">${steps.map(n => `<button class="plus${steps.length === 1 ? ' wide' : ''}" type="button" data-pt="${k}" data-n="${n}" ${m.status === 'done' ? 'disabled' : ''} aria-label="Add ${n} to ${esc(m[k])}">+${n}</button>`).join('')}<button class="wide" type="button" data-pt="${k}" data-n="-1" aria-label="Take 1 off ${esc(m[k])}">−1</button></div></div>`;
+  return `<button class="back" type="button" data-act="close">‹ All matches</button>
+    <div class="board"><div class="head"><span>${esc(EVN[m.ev]?.name || m.ev)} · ${esc(m.round)}</span>${m.status === 'live' ? `<span class="live-tag">Live</span>` : `<span>${m.status === 'done' ? 'Finished' : esc(dayLabel(m.day)) + ' · ' + esc(m.time)}</span>`}</div>
+      <div class="teams">${side('a')}${side('b')}</div>
+      <label class="lbl" for="clk">Clock or round shown on the website</label>
+      <div class="row-in"><input id="clk" type="text" value="${esc(m.clock)}" placeholder="31' · Round 12 · 2nd innings" maxlength="30"><button class="btn sm" type="button" data-act="clock">Update</button></div>
+      ${m.status === 'upcoming' ? '<button class="btn" type="button" data-act="start">Start match</button>' : ''}
+      ${m.status === 'live' && !endAsk ? '<button class="btn gold" type="button" data-act="end">End match</button>' : ''}
+      ${m.status === 'live' && endAsk ? `<p class="note" style="margin:12px 0 0">It’s level. Who won (penalties, tiebreak or toss)?</p><div class="grid2"><button class="btn gold" type="button" data-act="end-w" data-w="a">${esc(m.a)}</button><button class="btn gold" type="button" data-act="end-w" data-w="b">${esc(m.b)}</button></div>` : ''}
+      ${m.status === 'done' ? '<button class="btn ghost" type="button" data-act="reopen">Reopen match</button>' : ''}
+    </div>
+    <label class="lbl" for="ln">Add a line to this match’s feed</label>
+    <div class="row-in"><input id="ln" type="text" placeholder="Goal! MD10 from the corner" maxlength="120"><button class="btn sm" type="button" data-act="line">Post</button></div>
+    <div class="feed">${(m.feed || []).map(f => `<p><small>${f.at ? new Date(f.at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }) : ''}</small>${esc(f.x)}</p>`).join('') || '<p class="muted">No updates yet.</p>'}</div>`;
+}
+
+/* ---------- SCHEDULE ---------- */
+function schedItems(day) {
+  const base = SNAP ? SNAP.sched.map(i => ({ ...i })) : planSched();
+  // the website's snapshot already has changes applied; show the original time for reference
+  const extra = C.add.filter(a => !base.some(b => b.key === 'a:' + a.id)).map(a => ({ ...a, key:'a:' + a.id }));
+  return [...base, ...extra].map(i => { const o = C.sched[i.key]; return o ? { ...i, time:o.time || i.time, venue:o.venue || i.venue, day:o.day || i.day, note:o.note || '' } : i; })
+    .filter(i => i.day === day).sort((a, b) => a.time.localeCompare(b.time));
+}
+function schedView() {
+  const items = schedItems(schedDay);
+  return `<div class="chips" style="margin-top:14px" role="group" aria-label="Day">${DAYS.map(d => `<button class="chip" type="button" data-day="${d.id}" aria-pressed="${d.id === schedDay}">${esc(d.label)}</button>`).join('')}</div>
+    <p class="note" style="margin-top:10px">Tap anything to change its time or venue, or mark it delayed, moved or cancelled.</p>
+    ${items.map(i => `<button class="si${i.note === 'Cancelled' ? ' cancelled' : ''}" type="button" data-edit="${esc(i.key)}"><span class="tm">${esc(i.time)}${i.was ? `<s>${esc(i.was)}</s>` : ''}</span><span><span class="ti">${esc(i.title)}</span> ${i.note ? `<span class="tagn ${i.note.toLowerCase()}">${esc(i.note)}</span>` : ''}<br><span class="vn">${esc(i.venue || '')}</span></span></button>${editKey === i.key ? editForm(i) : ''}`).join('')}
+    ${schedAdding ? addSchedForm() : '<button class="btn ghost" type="button" data-act="sadd-open">Add to the schedule</button>'}`;
+}
+function editForm(i) {
+  const o = C.sched[i.key] || {}, note = o.note || '';
+  return `<div class="edit">
+    <div class="grid2"><div><label class="lbl" for="se-t">Time</label><input id="se-t" type="time" value="${esc(i.time)}"></div><div><label class="lbl" for="se-d">Day</label><select id="se-d">${DAYS.map(d => opt(d.id, d.label, i.day)).join('')}</select></div></div>
+    <label class="lbl" for="se-v">Venue</label><input id="se-v" type="text" value="${esc(i.venue || '')}" maxlength="50">
+    <label class="lbl">Status</label><div class="chips" role="group" aria-label="Status">${['', 'Delayed', 'Moved', 'Cancelled'].map(n => `<button class="chip" type="button" data-note="${n}" aria-pressed="${n === note}">${n || 'On time'}</button>`).join('')}</div>
+    <div class="grid2"><button class="btn" type="button" data-act="se-save" data-k="${esc(i.key)}">Save</button><button class="btn ghost" type="button" data-act="se-reset" data-k="${esc(i.key)}">Undo changes</button></div></div>`;
+}
+function addSchedForm() {
+  return `<div class="edit"><h3 style="margin-top:0">Add to the schedule</h3>
+    <label class="lbl" for="sa-ti">What</label><input id="sa-ti" type="text" placeholder="Prize giving for small games" maxlength="70">
+    <div class="grid2"><div><label class="lbl" for="sa-d">Day</label><select id="sa-d">${DAYS.map(d => opt(d.id, d.label, schedDay)).join('')}</select></div><div><label class="lbl" for="sa-t">Time</label><input id="sa-t" type="time" value="12:00"></div></div>
+    <label class="lbl" for="sa-v">Venue</label><input id="sa-v" type="text" placeholder="Main Hall" maxlength="50">
+    <label class="lbl" for="sa-c">Category</label><select id="sa-c">${CATS.map(c => opt(c.id, c.name)).join('')}</select>
+    <p class="err" id="sa-err" hidden></p>
+    <div class="grid2"><button class="btn" type="button" data-act="sadd-save">Add</button><button class="btn ghost" type="button" data-act="sadd-cancel">Cancel</button></div></div>`;
+}
+
+/* ---------- LEADERBOARD ---------- */
+function lbView() {
+  const table = SNAP ? SNAP.table : planTable();
+  return `<h2>Add a result</h2>
+    <p class="note">Winners get ${POINTS.g} points, runners-up ${POINTS.s}, third place ${POINTS.b}. Saving again for the same event replaces the old result.</p>
+    <label class="lbl" for="r-ev">Event</label><select id="r-ev">${EVENTS.map(e => opt(e.id, e.name)).join('')}</select>
+    <div class="grid3"><div><label class="lbl" for="r-1">1st</label>${batchSel('r-1', '', 'Choose')}</div><div><label class="lbl" for="r-2">2nd</label>${batchSel('r-2', '', 'Choose')}</div><div><label class="lbl" for="r-3">3rd</label>${batchSel('r-3', '', 'None')}</div></div>
+    <p class="err" id="r-err" hidden></p>
+    <button class="btn gold" type="button" data-act="r-save">Save result</button>
+    <h3>Results entered here</h3>
+    ${C.results.map((r, i) => `<div class="item"><span><b>${esc(EVN[r.ev]?.name || r.ev)}</b><br><span class="muted">1st ${esc(r.p[0])} · 2nd ${esc(r.p[1] || '–')}${r.p[2] ? ' · 3rd ' + esc(r.p[2]) : ''}</span></span><button type="button" data-rdel="${i}">Remove</button></div>`).join('') || '<p class="empty">None yet.</p>'}
+    <h2>Adjust points</h2>
+    <p class="note">For bonus or penalty points, like fair-play awards or a late walkover. Use a minus number to take points away.</p>
+    <div class="grid2"><div><label class="lbl" for="a-b">Batch</label>${batchSel('a-b', '', 'Choose')}</div><div><label class="lbl" for="a-p">Points</label><input id="a-p" type="number" step="1" placeholder="5 or -3"></div></div>
+    <label class="lbl" for="a-w">Reason</label><input id="a-w" type="text" placeholder="Fair-play award" maxlength="60">
+    <p class="err" id="a-err" hidden></p>
+    <button class="btn" type="button" data-act="a-save">Add adjustment</button>
+    ${C.adj.length ? `<h3>Adjustments</h3>${C.adj.map((a, i) => `<div class="item"><span><b>${esc(a.b)} ${a.pts > 0 ? '+' : ''}${a.pts}</b><br><span class="muted">${esc(a.why || 'No reason given')}</span></span><button type="button" data-adel="${i}">Remove</button></div>`).join('')}` : ''}
+    <h2>Table on the website</h2>
+    ${table ? `<table class="tbl"><thead><tr><th>#</th><th>Batch</th><th>Gold · Silver · Bronze</th><th>Points</th></tr></thead><tbody>${table.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.b)}</td><td class="muted">${r.g} · ${r.s} · ${r.b3}${r.adj ? ` · ${r.adj > 0 ? '+' : ''}${r.adj} adj` : ''}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:8px">${SNAP ? 'Includes 1 point per event each batch entered.' : 'Points from results and adjustments. The website also adds 1 point per event each batch entered.'}</p>` : ''}`;
+}
+
+/* ---------- actions ---------- */
+const val = id => ($('#' + id)?.value || '').trim();
+const showErr = (id, t) => { const e = $('#' + id); e.textContent = t; e.hidden = !t; if (t) e.scrollIntoView({ block:'nearest' }); };
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  const m = openId ? matchById(openId) : null;
+  if (t.dataset.open) { navPush(); openId = t.dataset.open; endAsk = false; render(); scrollTo(0, 0); return; }
+  if (t.dataset.pt) {
+    const k = t.dataset.pt, n = +t.dataset.n, cur = matchById(openId);
+    const v = Math.max(0, (+cur['s' + k] || 0) + n);
+    const patch = { ['s' + k]: v }; if (cur.status === 'upcoming' && n > 0) patch.status = 'live';
+    setMatch(cur, patch);
+    render(); return;
+  }
+  if (t.dataset.day) { schedDay = t.dataset.day; editKey = null; render(); return; }
+  if (t.dataset.edit) { editKey = editKey === t.dataset.edit ? null : t.dataset.edit; render(); return; }
+  if (t.dataset.note !== undefined) { t.parentElement.querySelectorAll('[data-note]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  if (t.dataset.rdel !== undefined) { C.results.splice(+t.dataset.rdel, 1); save(); render(); toast('Result removed'); return; }
+  if (t.dataset.adel !== undefined) { C.adj.splice(+t.dataset.adel, 1); save(); render(); toast('Adjustment removed'); return; }
+  switch (t.dataset.act) {
+    case 'close': navBack(); openId = null; render(); break;
+    case 'clock': setMatch(m, { clock: val('clk') }); render(); toast('Clock updated'); break;
+    case 'start': setMatch(m, { status:'live', clock: val('clk') || m.clock || 'Started' }); feedPush(matchById(openId), `${m.a} vs ${m.b} is under way`, true); render(); toast('Match is live on the website'); break;
+    case 'end': if (m.sa === m.sb) { endAsk = true; render(); } else endMatch(m, m.sa > m.sb ? 'a' : 'b'); break;
+    case 'end-w': endMatch(m, t.dataset.w); break;
+    case 'reopen': setMatch(m, { status:'live' }); render(); break;
+    case 'line': { const x = val('ln'); if (!x) { $('#ln').focus(); return; } feedPush(m, x, /goal|six|wicket|ace|win|wins|won/i.test(x)); render(); toast('Posted to the match feed'); break; }
+    case 'add-open': adding = true; render(); $('#am-ev').focus(); break;
+    case 'add-cancel': adding = false; render(); break;
+    case 'add-save': {
+      const a = val('am-a'), b = val('am-b');
+      if (!a || !b) return showErr('am-err', 'Choose both batches.');
+      if (a === b) return showErr('am-err', 'A batch can’t play itself. Choose two different batches.');
+      const x = { id:'x' + Date.now(), ev: val('am-ev'), round: val('am-r') || 'Match', a, b, day: val('am-d'), time: val('am-t') || '12:00', venue: val('am-v') || EVN[val('am-ev')]?.venue || '' };
+      C.extra.push(x); save(); adding = false; openId = x.id; render(); toast('Match added to the schedule'); break;
+    }
+    case 'se-save': {
+      const k = t.dataset.k, note = $('.edit [data-note][aria-pressed=true]')?.dataset.note || '';
+      C.sched[k] = { time: val('se-t'), venue: val('se-v'), day: val('se-d'), note }; save(); editKey = null; render(); toast(note === 'Cancelled' ? 'Marked as cancelled' : 'Schedule updated'); break;
+    }
+    case 'se-reset': delete C.sched[t.dataset.k]; save(); editKey = null; render(); toast('Back to the original time'); break;
+    case 'sadd-open': schedAdding = true; render(); $('#sa-ti').focus(); break;
+    case 'sadd-cancel': schedAdding = false; render(); break;
+    case 'sadd-save': {
+      const ti = val('sa-ti'); if (ti.length < 3) return showErr('sa-err', 'Say what it is.');
+      C.add.push({ id: Date.now().toString(36), title: ti, day: val('sa-d'), time: val('sa-t') || '12:00', venue: val('sa-v'), cat: val('sa-c') });
+      save(); schedAdding = false; schedDay = val('sa-d') || schedDay; render(); toast('Added to the schedule'); break;
+    }
+    case 'r-save': {
+      const ev = val('r-ev'), p = [val('r-1'), val('r-2'), val('r-3')];
+      if (!p[0] || !p[1]) return showErr('r-err', 'Choose at least 1st and 2nd place.');
+      if (new Set(p.filter(Boolean)).size !== p.filter(Boolean).length) return showErr('r-err', 'Each batch can only take one place.');
+      C.results = C.results.filter(r => r.ev !== ev); C.results.push({ ev, p: p[2] ? p : p.slice(0, 2), t: Date.now() }); save(); render(); toast(`${p[0]} +${POINTS.g} points`); break;
+    }
+    case 'a-save': {
+      const b = val('a-b'), pts = parseInt(val('a-p'), 10);
+      if (!b) return showErr('a-err', 'Choose a batch.');
+      if (!pts) return showErr('a-err', 'Enter the points, like 5 or -3.');
+      C.adj.push({ b, pts, why: val('a-w'), t: Date.now() }); save(); render(); toast(`${b} ${pts > 0 ? '+' : ''}${pts} points`); break;
+    }
+  }
+});
+function endMatch(m, w) {
+  const win = m[w], lose = w === 'a' ? m.b : m.a, tie = m.sa === m.sb;
+  setMatch(m, { status:'done', clock:'Final', decider: tie ? win : undefined });
+  feedPush(matchById(m.id), tie ? `Full time, ${m.sa}–${m.sb}. ${win} win the decider` : `Full time. ${win} win ${Math.max(m.sa, m.sb)}–${Math.min(m.sa, m.sb)}`, true);
+  if (/^final$/i.test(m.round)) { C.results = C.results.filter(r => r.ev !== m.ev); C.results.push({ ev:m.ev, p:[win, lose], t:Date.now() }); save(); toast(`${win} win ${EVN[m.ev]?.name || ''}! Added to the leaderboard`); }
+  else toast(`${win} win`);
+  endAsk = false; render();
+}
+addEventListener('storage', e => { if (e.key === SNAPKEY || e.key === CKEY) { load(); if (!document.activeElement || !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); } });
+function onBack() { if (openId) { openId = null; endAsk = false; render(); } }
+render();
+})();
+</script>
+</body>
+</html>

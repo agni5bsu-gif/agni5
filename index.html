@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agni 5.0</title>
+<meta name="claude:search" content="Website prototype for Agni 5.0, a student fest where university batches compete in cultural, esports, sports and small-game events. Visitors browse events and schedules, follow live scores, brackets and a batch leaderboard, enroll solo or as a team with a payment step, volunteer, ask support questions and browse a photo gallery; an organiser view demos batch-rep approvals, live scorekeeping and admin tools. Dark fire-themed design with blackletter headings, ember effects and blade-shaped buttons, like a festival programme crossed with a match-day scoreboard.">
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<a class="skip" href="#view">Skip to content</a>
+
+<div class="ribbon" id="ribbon">
+  <p><b>Prototype.</b> Names, dates, scores and photos are samples.<span class="r-more"> Matches play out by themselves so you can see how match day looks.</span></p>
+  <button type="button" data-act="dismiss" aria-label="Hide this note">Got it</button>
+</div>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="#home" aria-label="Agni 5.0 home">
+    <img src="img/agni-flame-sm.png" alt="" width="26" height="44">
+    <span class="brand-word">Agni <b>5.0</b></span>
+  </a>
+  <nav class="mainnav" aria-label="Main">
+    <a href="#events" data-nav="events">Events</a>
+    <a href="#schedule" data-nav="schedule">Schedule</a>
+    <a href="#live" data-nav="live"><i class="pulse nav-pulse" aria-hidden="true"></i>Live</a>
+    <a href="#brackets" data-nav="brackets">Matchups</a>
+    <a href="#leaderboard" data-nav="leaderboard">Leaderboard</a>
+    <a href="#gallery" data-nav="gallery">Gallery</a>
+    <a href="#volunteer" data-nav="volunteer">Volunteer</a>
+    <a href="#support" data-nav="support">Support</a>
+  </nav>
+  <div class="topbar-end">
+    <a class="btn btn-sm" href="#enroll"><span>Enroll</span></a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Open menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" hidden>
+  <nav aria-label="All pages">
+    <a href="#home" data-nav="home">Home</a>
+    <a href="#events" data-nav="events">Events</a>
+    <a href="#schedule" data-nav="schedule">Schedule</a>
+    <a href="#live" data-nav="live">Live scores</a>
+    <a href="#commentary" data-nav="commentary">Live commentary</a>
+    <a href="#brackets" data-nav="brackets">Matchups &amp; brackets</a>
+    <a href="#leaderboard" data-nav="leaderboard">Batch leaderboard</a>
+    <a href="#enroll" data-nav="enroll">Enroll</a>
+    <a href="#volunteer" data-nav="volunteer">Volunteer</a>
+    <a href="#support" data-nav="support">Support</a>
+    <a href="#gallery" data-nav="gallery">Gallery</a>
+  </nav>
+</div>
+
+<main id="view" tabindex="-1">
+  <p class="loading">Lighting the fire…</p>
+</main>
+
+<footer class="footer">
+  <div class="footer-in">
+    <div class="footer-brand">
+      <a href="#home" aria-label="Agni 5.0 home"><img src="img/agni-logo.webp" alt="Agni 5.0" width="150" height="159" loading="lazy"></a>
+      <p>The inter-batch fest of BSU medical students, Batumi. Hosted this year by MD10.</p>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h3>Fest</h3>
+        <a href="#events">Events</a><a href="#schedule">Schedule</a><a href="#live">Live scores</a><a href="#commentary">Live commentary</a><a href="#brackets">Brackets</a><a href="#leaderboard">Leaderboard</a>
+      </div>
+      <div>
+        <h3>Take part</h3>
+        <a href="#enroll">Enroll</a><a href="#enroll" data-goto="status">Check my status</a><a href="#volunteer">Volunteer</a><a href="#support">Support &amp; FAQ</a>
+      </div>
+      <div>
+        <h3>More</h3>
+        <a href="#gallery">Gallery</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-base">
+    <span id="orgDoor">Agni 5.0 · Organised by MD10 · BSU, Batumi</span>
+  </div>
+  <p class="maker">made by <span>NOX<b>a</b>DEV</span></p>
+</footer>
+
+<div class="ticker" id="ticker" hidden role="region" aria-label="Live commentary"></div>
+
+
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-back" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-x" type="button" data-close aria-label="Close">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>window.AGNI_USES=['agni5-demo-v2','agni5-moments-v1'];</script>
+<script src="sync.js"></script>
+<script src="staff-gate.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
