@@ -35,9 +35,9 @@
   /* one-time clean-up: phones that opened the old test version still hold sample people and scores.
      Clear those once so they are never uploaded as real data. Staff unlocks are kept. */
   try {
-    if (LS.getItem('agni5-data-version') !== '3') {
+    if (LS.getItem('agni5-data-version') !== '4') {
       Object.keys(LS).filter(k => k.startsWith('agni5-') && k !== 'agni5-staff2').forEach(k => LS.removeItem(k));
-      LS.setItem('agni5-data-version', '3');
+      LS.setItem('agni5-data-version', '4');
     }
   } catch (e) { /* storage blocked */ }
   const setRaw = Storage.prototype.setItem;

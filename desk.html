@@ -57,12 +57,13 @@ main{padding:14px 16px 0}
 .muted{color:var(--ash)}
 .toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;background:var(--gold);color:#2a1300;font:700 15px/1.3 var(--body);padding:12px 16px;max-width:min(92vw,460px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.rm{margin-top:8px;border:0;background:none;color:#ff8a7a;font:600 14px/1 inherit;padding:6px 0;cursor:pointer;text-decoration:underline}
 </style>
 </head>
 <body data-staff="desk">
 <script>window.AGNI_USES=['agni5-match-v1','agni5-demo-v2','agni5-pay-v1','agni5-ctrl-v1'];</script>
-<script src="sync.js?v=4"></script>
-<script src="staff-gate.js?v=4"></script>
+<script src="sync.js?v=5"></script>
+<script src="staff-gate.js?v=5"></script>
 <div class="app">
   <header class="top"><div class="bar" id="bar"></div><div id="sub"></div></header>
   <main id="main"></main>
@@ -227,7 +228,7 @@ tr.top td:first-child{color:var(--gold);font-weight:800}
 <div class="sheet" id="sheet" hidden><div class="sheet-back" data-close></div><div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheetCard"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js?v=4"></script>
+<script src="data.js?v=5"></script>
 <script>
 {
 'use strict';
@@ -254,7 +255,7 @@ const TEAMS = ['Strikers','Phoenix','Inferno','Night Owls','Blaze','Titans','Emb
    Paid events: only entries the payments team has marked paid (or that are approved / checked in).
    Free events (cultural acts): every entry that hasn't been rejected. */
 const ENTRIES_KEY = 'agni5-demo-v2', PAY_KEY = 'agni5-pay-v1';
-const ENTRIES = {}, ENT = {};
+const ENTRIES = {}, ENT = new Proxy({}, { get: (t, k) => k in t || typeof k !== 'string' ? t[k] : { id:k, label:'Removed team', short:'Removed team', batch:'', members:[], code:k, mins:0 } });
 function loadEntries() {
   let list = [], marks = {};
   try { list = (JSON.parse(localStorage.getItem(ENTRIES_KEY)) || {}).entries || []; } catch (e) { list = []; }
@@ -279,7 +280,7 @@ const KEY = 'agni5-match-v1';
 let ST = { draws:{}, checked:{}, published:{} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) ST = Object.assign(ST, s); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} };
-const ui = { view:'list', cat:'all', ev:null, tab:'teams', fmt:null, avoid:true, onlyIn:false, armRedo:false };
+const ui = { armRm:null, view:'list', cat:'all', ev:null, tab:'teams', fmt:null, avoid:true, onlyIn:false, armRedo:false };
 
 /* ---------- draw logic ---------- */
 const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -395,6 +396,7 @@ function actsTab(e, D) {
   return box + `<div class="round-h"><span>Acts</span><small>${inN} of ${list.length} here</small></div>` + list.map(x => `
     <div class="team${ST.checked[x.id] ? ' in' : ''}"><div class="team-h"><div><b>${esc(x.label)}</b><small>${esc(x.type)} · ${x.mins} min · ${esc(x.batch)}</small></div>
       <button class="ci" type="button" data-ci="${x.id}" aria-pressed="${!!ST.checked[x.id]}">${ST.checked[x.id] ? 'Here ✓' : 'Check in'}</button></div>
+      <button class="rm" type="button" data-drop="${x.id}">${ui.armRm === x.id ? `Tap again to remove ${e.type === 'team' ? 'this team' : e.type === 'act' ? 'this act' : 'this player'}` : 'Remove from the event'}</button>
       <details><summary>Performers${x.needs ? ' and stage needs' : ''}</summary><ol>${x.members.map(m => `<li>${esc(m)}</li>`).join('')}</ol>${x.needs ? `<p class="muted" style="margin:0 0 10px;font-size:14px">Needs: ${esc(x.needs)}</p>` : ''}</details></div>`).join('');
 }
 function buildStage() {
@@ -445,6 +447,7 @@ function teamsTab(e, D) {
   return drawBox + `<div class="round-h"><span>${e.type === 'team' ? 'Teams' : 'Players'}</span><small>${inN} of ${list.length} here</small></div>` + list.map(x => `
     <div class="team${ST.checked[x.id] ? ' in' : ''}"><div class="team-h"><div><b>${esc(x.label)}</b><small>${esc(x.code)}${e.type === 'team' ? ` · ${x.members.length} players` : ''}</small></div>
       <button class="ci" type="button" data-ci="${x.id}" aria-pressed="${!!ST.checked[x.id]}">${ST.checked[x.id] ? 'Here ✓' : 'Check in'}</button></div>
+      <button class="rm" type="button" data-drop="${x.id}">${ui.armRm === x.id ? `Tap again to remove ${e.type === 'team' ? 'this team' : e.type === 'act' ? 'this act' : 'this player'}` : 'Remove from the event'}</button>
       ${e.type === 'team' ? `<details><summary>Players</summary><ol>${x.members.map((m, i) => `<li>${esc(m)}${i === 0 ? ' <span class="muted">(captain)</span>' : ''}</li>`).join('')}</ol></details>` : ''}</div>`).join('');
 }
 const nameOf = id => id ? ENT[id].short : 'TBD';
@@ -583,6 +586,18 @@ document.addEventListener('click', ev => {
     ST.draws[e2.id] = makeKnockout(ids, true);
     save(); ui.tab = 'view'; render(); scrollTo(0, 0); toast('Shuffled. Here’s the bracket.'); return;
   }
+  const rmB = t.closest('[data-drop]');
+  if (rmB) {   // remove a team or player: tap twice. It drops out of the event here, in Payments and on the website.
+    const id = rmB.dataset.drop;
+    if (ui.armRm !== id) { ui.armRm = id; render(); return; }
+    ui.armRm = null;
+    try {
+      const all = JSON.parse(localStorage.getItem(ENTRIES_KEY)) || {}, x = (all.entries || []).find(e => e.code === id);
+      if (x) { x.status = 'rejected'; localStorage.setItem(ENTRIES_KEY, JSON.stringify(all)); }
+    } catch (err) { /* ignore */ }
+    const name = ENT[id].label; delete ST.checked[id]; save(); loadEntries(); render(); toast(`${name} removed`); return;
+  }
+  ui.armRm = null;   // any other tap cancels a half-done remove
   if (t.closest('#redo')) { if (!ui.armRedo) { ui.armRedo = true; render(); $('#redo')?.focus(); return; } delete ST.draws[ui.ev]; delete ST.published[ui.ev]; ui.armRedo = false; save(); render(); toast('Draw deleted and taken off the website. Shuffle again when ready.'); return; }
   if (t.closest('#buildStage')) return buildStage();
   const mvU = t.closest('[data-up]'), mvD = t.closest('[data-dn]');

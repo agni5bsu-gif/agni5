@@ -19,7 +19,9 @@
   const roles = () => Object.keys(ROLES).filter(r => read().includes(ROLES[r].h));
   window.agniRoleNames = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.name]));
   window.agniRoles = roles;
-  window.agniHas = role => { const r = roles(); return r.includes('master') || r.includes(role); };
+  /* the Match Desk and Control room passwords each open both: whoever runs the matches can also fix the schedule, events and teams */
+  const SHARE = { control:['desk'], desk:['control'] };
+  window.agniHas = role => { const r = roles(); return r.includes('master') || r.includes(role) || (SHARE[role] || []).some(x => r.includes(x)); };
   window.agniAny = () => roles().length > 0;
   /* returns the role the password opens, or null */
   window.agniUnlock = async code => {

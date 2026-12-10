@@ -1054,7 +1054,7 @@ a.stool:hover,button.stool:hover{border-color:var(--gold);background:rgba(40,20,
 /* commentator's "Live now" card on the home page */
 .now-card{display:grid;gap:8px;margin-bottom:26px;padding:20px 22px;text-decoration:none;color:inherit}
 .now-card .tag{justify-self:start}
-.now-t{font:800 clamp(24px,4vw,32px)/1.1 var(--num);letter-spacing:.02em}
+.now-t{font:800 clamp(24px,4vw,32px)/1.1 var(--f-num);letter-spacing:.02em}
 .now-l{color:var(--bone,#f5e8dc);opacity:.9}
 /* schedule by week */
 .s-week{margin-bottom:28px}
@@ -1062,3 +1062,6 @@ a.stool:hover,button.stool:hover{border-color:var(--gold);background:rgba(40,20,
 .s-week.past{opacity:.7}
 .s-day{margin:16px 0 6px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--ash,#bda79a)}
 .s-day.today{color:var(--gold,#ffc85e)}
+
+/* Coming up on the home page: the date sits as a small line above the time */
+.s-time .s-date{display:block;font:700 12.5px/1.2 var(--f-num);letter-spacing:.06em;text-transform:uppercase;color:var(--gold,#ffc85e);margin-bottom:2px;white-space:nowrap}

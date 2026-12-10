@@ -9,7 +9,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const nb = s => esc(s).replace(/-/g, '‑');            // keep "Semi-final" on one line
-const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
+/* events by id; an event the organisers removed still shows (as 'Removed event') on old entries instead of breaking the page */
+const EV = new Proxy(Object.fromEntries(EVENTS.map(e => [e.id, e])), { get: (t, k) => k in t || typeof k !== 'string' ? t[k]
+  : { id:k, cat:'', name: k === 'general' ? 'Agni 5.0' : 'Removed event', type:'solo', fee:0, venue:'', day:'', time:'', deadline:'', format:'knockout', rules:[], removed:true } });
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const DAY = new Proxy({}, { get: (_, d) => ({ label: dayLabel(d), short: dayShort(d) }) });   // DAY[date].label: 'Sat 3 Apr' or 'Date to be announced'
 const view = $('#view');
@@ -381,7 +383,7 @@ V.home = () => {
   <section class="band crimson">
     <div class="wrap">
       ${sh('Coming up', ['schedule', 'Full schedule'])}
-      ${coming.length ? `<div class="sched on-red">${coming.map(i => schedRow({ ...i, time: `${dayShort(i.day)} · ${i.time}` })).join('')}</div>` : '<p class="empty">Dates are being fixed. They show here as soon as they’re set.</p>'}
+      ${coming.length ? `<div class="sched on-red">${coming.map(i => schedRow({ ...i, showDate:true })).join('')}</div>` : '<p class="empty">Dates are being fixed. They show here as soon as they’re set.</p>'}
     </div>
   </section>
 
@@ -459,7 +461,7 @@ function schedRow(i) {
     : i.ev && st === 'done' ? `<a class="linkbtn" href="#leaderboard">Result</a>`
     : i.ev ? `<button class="linkbtn" type="button" data-act="ev-open" data-id="${i.ev}">Details</button>` : '';
   const tag = (i.note ? `<span class="tag note ${i.note.toLowerCase()}">${esc(i.note)}</span>` : '') + (st === 'live' ? '<span class="tag live"><i class="pulse" aria-hidden="true"></i>Live</span>' : st === 'done' ? '<span class="tag">Finished</span>' : '');
-  return `<div class="s-item ${st}${i.note === 'Cancelled' ? ' cancelled' : ''}"><div class="s-time">${i.day ? esc(i.time) : 'TBA'}${i.was ? `<s>${esc(i.was)}</s>` : ''}</div>
+  return `<div class="s-item ${st}${i.note === 'Cancelled' ? ' cancelled' : ''}"><div class="s-time">${i.showDate && i.day ? `<small class="s-date">${esc(dayShort(i.day))}</small>` : ''}${i.day ? esc(i.time) : 'TBA'}${i.was ? `<s>${esc(i.was)}</s>` : ''}</div>
     <div><div class="s-title">${catDot(i.cat)}${nb(i.title)}</div><div class="s-where">${esc(i.venue)}</div></div>
     <div class="s-act">${tag}${act}</div></div>`;
 }
