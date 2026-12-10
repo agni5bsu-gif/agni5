@@ -1,6 +1,5 @@
 /* Agni 5.0 prototype – all pages, the enrollment flow, live scores and the organiser demo.
    Entries, volunteers, questions and announcements are kept in this browser (localStorage, when available).
-   Live matches restart from the sample data on every visit, so the match-day demo always runs.
    On the real site the same actions write to Supabase / the Google Sheet. */
 {
 'use strict';
@@ -26,19 +25,23 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------------- state ---------------- */
 const KEY = 'agni5-demo-v2';
-const SEED_ENTRIES = [
-  { code:'AGNI-MD12-041', ev:'football', batch:'MD12', name:'Rahul M.', team:'MD12 Strikers', members:['Rahul M.','Arjun P.','Sneha K.','Vikram T.','Aditya R.','Kiran S.','Faiz A.','Nikhil J.'], phone:'+995 555 10 20 41', method:'whatsapp', status:'paid', when:'2 days ago', seed:1 },
-  { code:'AGNI-MD12-043', ev:'cultural-show', batch:'MD12', name:'Meera S.', team:'Meera S. – Malayalam song', actType:'Singing', mins:4, members:['Meera S.'], phone:'+995 555 10 20 43', method:'free', status:'enrolled', when:'5 h ago', seed:1 },
-  { code:'AGNI-MD12-044', ev:'bgmi', batch:'MD12', name:'Aman V.', team:'Team Phoenix', members:['Aman V.','Joel T.','Ishaan B.','Rohit N.'], phone:'+995 555 10 20 44', method:'whatsapp', status:'enrolled', when:'1 h ago', seed:1 },
-  { code:'AGNI-MD12-045', ev:'chess', batch:'MD12', name:'Divya L.', members:['Divya L.'], phone:'+995 555 10 20 45', method:'whatsapp', status:'confirmed', when:'3 days ago', seed:1 },
-  { code:'AGNI-MD14-012', ev:'chess', batch:'MD14', name:'Sara N.', members:['Sara N.'], phone:'+995 555 30 40 12', method:'whatsapp', status:'confirmed', when:'4 days ago', seed:1 },
-  { code:'AGNI-MD10-030', ev:'valorant', batch:'MD10', name:'Nihal K.', team:'Agni Five', members:['Nihal K.','Sam J.','Ashwin R.','Zaid M.','Pranav S.'], phone:'+995 555 50 60 30', method:'whatsapp', status:'checked', when:'1 week ago', seed:1 }
-];
+const SEED_ENTRIES = [];
 const freshSaved = () => ({ v:2, entries:structuredClone(SEED_ENTRIES), extraEnrolled:0, extraVols:0, seq:47,
   anns:structuredClone(ANNOUNCEMENTS), questions:structuredClone(QUESTIONS), results:structuredClone(RESULTS).map((r, i) => ({ ...r, t:i })), leads:0 });
 let S = freshSaved();
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 2) S = Object.assign(freshSaved(), s); } catch (e) { /* storage blocked: keep in memory */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
+/* payments team (pay.html) marks who has paid: show it on each entry */
+const PAYKEY = 'agni5-pay-v1';
+function applyPay() {
+  let marks = {}; try { marks = (JSON.parse(localStorage.getItem(PAYKEY)) || {}).marks || {}; } catch (e) { marks = {}; }
+  S.entries.forEach(x => {
+    if (!(x.code in marks)) return;
+    if (marks[x.code] && x.status === 'enrolled') x.status = 'paid';
+    else if (!marks[x.code] && x.status === 'paid') x.status = 'enrolled';
+  });
+}
+applyPay();
 /* match-day state: memory only, restarts each visit */
 let M = structuredClone(MATCHES);
 let liveResults = [];             // finals won during this visit
@@ -113,7 +116,16 @@ function resolveBracket(key) {
   return B;
 }
 function ensureBracketMatches() {
+  /* draws published from the Match Desk */
+  const dm = deskMatches(), ids = new Set(dm.map(m => m.id));
+  M = M.filter(m => !m.desk || ids.has(m.id));
+  dm.forEach(d => {
+    const m = M.find(x => x.id === d.id);
+    if (!m) M.push(d);
+    else if (!C.m[d.id]) Object.assign(m, { a:d.a, b:d.b, round:d.round, ...(m.status === 'upcoming' ? { status:d.status, sa:d.sa, sb:d.sb, clock:d.clock } : {}) });
+  });
   Object.keys(BRACKETS).forEach(key => {
+    if (dm.some(m => m.ev === key)) return;
     const B = resolveBracket(key);
     B.rounds.forEach((r, ri) => r.games.forEach((g, gi) => {
       if (g[0] && g[1] && g[4] === 'upcoming' && !findMatch(key, g[0], g[1])) {
@@ -206,7 +218,7 @@ function tileSets() {
   GALLERY.forEach((g, i) => sets[i % TILES].push(i));
   return sets;
 }
-const momentTiles = () => tileSets().map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
+const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
 let metroGen = 0;
 function startMetro() {
   const gen = ++metroGen;
@@ -365,7 +377,7 @@ V.home = () => {
   <section class="band soot">
     <div class="wrap">
       ${sh('Agni moments', ['gallery', 'Open the gallery'])}
-      <div class="mtiles">${momentTiles()}</div>
+      ${GALLERY.length ? `<div class="mtiles">${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
       <div class="send-row"><button class="btn ghost plain" type="button" data-act="moment-send"><span>Send us your photos</span></button><span class="muted">Took photos at Agni? Send them in. Moderators check each one first.</span></div>
     </div>
   </section>
@@ -453,7 +465,7 @@ function schedList() {
 
 /* live */
 V.live = () => {
-  if (!matchById(ui.liveSel)) ui.liveSel = (M.find(m => m.status === 'live') || M[0]).id;
+  if (!matchById(ui.liveSel)) ui.liveSel = (M.find(m => m.status === 'live') || M.find(m => m.status === 'upcoming') || M[0] || {}).id;
   return `
   ${pageHead('Live scores', 'Scores and commentary come straight from the scorekeeper on the field. This page updates by itself, no refreshing. <a href="#commentary">Read the live commentary</a>.')}
   <section class="band">
@@ -494,7 +506,9 @@ function liveSide() {
   }).join('');
 }
 function liveMain() {
-  const m = matchById(ui.liveSel), e = EV[m.ev];
+  const m = matchById(ui.liveSel);
+  if (!m) return `<div class="plate"><h3 class="plate-title">No matches yet</h3><p class="muted" style="margin:0">Matches show up here once the draws are made. When one starts, the score updates here by itself.</p></div>`;
+  const e = EV[m.ev];
   return `<div class="plate${m.status === 'live' ? ' hot' : ''}">
     <div class="m-top"><span class="m-ev">${catDot(e.cat)}${esc(e.name)} · ${nb(m.round)}</span>${statusTag(m)}</div>
     <div class="big-board"><div>${batchEl(m.a)}</div><div class="m-score" data-score="${m.id}">${scoreHtml(m)}</div><div>${batchEl(m.b)}</div></div>
@@ -619,11 +633,10 @@ V.enroll = () => `
           <h3 class="plate-title">Check my status</h3>
           <p class="muted" style="font-size:15px">Enter the code you got when you enrolled.</p>
           <form data-form="status" class="inline-form" novalidate>
-            <input id="statusCode" placeholder="AGNI-MD12-043" autocomplete="off" aria-label="Enrollment code" style="text-transform:uppercase">
+            <input id="statusCode" placeholder="e.g. AGNI-MD10-1234" autocomplete="off" aria-label="Enrollment code" style="text-transform:uppercase">
             <button class="btn btn-sm plain" type="submit"><span>Check</span></button>
           </form>
           <div id="statusOut" style="margin-top:14px" aria-live="polite"></div>
-          <p class="muted" style="font-size:13.5px;margin:6px 0 0">Try a sample code: <button class="linkbtn" type="button" data-act="try-code" data-v="AGNI-MD12-043">AGNI-MD12-043</button></p>
         </div>
         <div class="plate">
           <h3 class="plate-title">The rules in short</h3>
@@ -697,6 +710,13 @@ function wizDetails() {
       ${W.errors.members ? `<p class="err" style="display:block;margin-top:10px">${esc(W.errors.members)}</p>` : ''}` : ''}
     <div class="wiz-nav"><button class="btn dark plain" type="button" data-act="wiz-step" data-v="1"><span>Back</span></button><button class="btn" type="button" data-act="wiz-next"><span>Next: payment</span></button></div>`;
 }
+/* entry codes: random so two phones enrolling at the same moment never get the same one */
+function newCode(batch) {
+  const used = new Set(S.entries.map(x => x.code));
+  for (let i = 0; i < 50; i++) { const c = `AGNI-${batch}-${Math.floor(1000 + Math.random() * 9000)}`; if (!used.has(c)) return c; }
+  return `AGNI-${batch}-${Date.now().toString(36).slice(-5).toUpperCase()}`;
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function payMsg(r) {
   const e = EV[r.ev];
   return [`Hi! I've enrolled in Agni 5.0.`, `Event: ${e.name}`, `Batch: ${r.batch}`,
@@ -706,7 +726,7 @@ function payMsg(r) {
 const waLink = r => `https://wa.me/${PAY_CONTACTS[EV[r.ev].cat].wa}?text=${encodeURIComponent(payMsg(r))}`;
 function wizPay() {
   const e = EV[W.ev], team = e.type === 'team', pc = PAY_CONTACTS[e.cat];
-  const code = W.code || (W.code = `AGNI-${W.batch}-${String(S.seq).padStart(3, '0')}`);
+  const code = W.code || (W.code = newCode(W.batch));
   if (e.type === 'act') return `<h2 tabindex="-1">Check and confirm</h2><p class="lead">Make sure everything is right. Entry is free.</p>
     <div class="plate"><dl class="sum">
       <div><dt>Act</dt><dd>${esc(W.team)}</dd></div><div><dt>Kind</dt><dd>${esc(W.actType)}</dd></div><div><dt>Time on stage</dt><dd>${esc(W.mins)} min</dd></div>
@@ -823,7 +843,7 @@ function wizSubmit() {
   const e = EV[W.ev];
   let members = [W.name.trim(), ...W.members.map(m => m.name.trim())];
   if (e.type === 'act') { const given = W.names.trim() ? W.names.split(/\n|,/).map(x => x.trim()).filter(Boolean) : [W.name.trim()]; members = Array.from({ length: Math.max(+W.size, 1) }, (_, i) => given[i] || `Performer ${i + 1}`); }
-  const entry = { code:W.code, ev:W.ev, batch:W.batch, name:W.name.trim(), team:e.type !== 'solo' ? W.team.trim() : '', members, phone:W.phone.trim(), method: isFree(e) ? 'free' : 'whatsapp', status:'enrolled', when:'just now',
+  const entry = { code:W.code, ev:W.ev, batch:W.batch, name:W.name.trim(), team:e.type !== 'solo' ? W.team.trim() : '', members, phone:W.phone.trim(), method: isFree(e) ? 'free' : 'whatsapp', status:'enrolled', when:'just now', at:Date.now(),
     ...(e.type === 'act' ? { actType:W.actType, mins:+W.mins, needs:W.needs.trim() } : {}) };
   S.entries.unshift(entry); S.seq += 1; S.extraEnrolled += members.length; save();
   W.result = entry; backPush({ t:'wiz', from:W.step }); W.step = 4;
@@ -913,11 +933,11 @@ function qList() {
 
 /* gallery */
 V.gallery = () => `
-  ${pageHead('Gallery', 'Photos from past Agni fests for now. During Agni 5.0 the organisers swap them for new shots as events happen. <button class="linkbtn" type="button" data-act="moment-send">Send us your photos</button>')}
+  ${pageHead('Gallery', 'Photos from Agni 5.0, added as events happen. <button class="linkbtn" type="button" data-act="moment-send">Send us your photos</button>')}
   <section class="band">
     <div class="wrap">
       <div class="chips" role="group" aria-label="Category" style="margin-bottom:22px">${catChips('galCat', ui.galCat, GALLERY)}</div>
-      <div class="masonry" id="gal">${galHtml()}</div>
+      ${GALLERY.length ? `<div class="masonry" id="gal">${galHtml()}</div>` : '<p class="empty">No photos yet. As the fest gets going, the best shots go up here.</p>'}
     </div>
   </section>`;
 const galList = () => GALLERY.map((g, i) => ({ g, i })).filter(({ g }) => ui.galCat === 'all' || g.cat === ui.galCat);
@@ -1005,7 +1025,7 @@ function orgHtml() {
           <p style="font-weight:600;margin:0 0 8px">${esc(q.q)}</p>
           <div class="inline-form"><input aria-label="Your answer" placeholder="Type the answer…"><button class="btn btn-sm plain" type="submit"><span>Answer</span></button></div></form>`).join('') : '<p class="muted" style="margin:0">All caught up.</p>'}</div>
       <div class="plate"><h3 class="plate-title">Posted</h3>${S.anns.slice(0, 4).map((a, i) => `<div class="entry"><div><b>${esc(a.title)}</b><div class="e-meta">${esc(a.when)} · ${esc(a.tag)}</div></div><div class="btn-row"><button class="linkbtn" type="button" data-act="ann-del" data-i="${i}">Delete</button></div></div>`).join('') || '<p class="muted" style="margin:0">Nothing posted.</p>'}</div>
-      <div class="plate"><h3 style="margin-bottom:6px">Reset the demo</h3><p class="muted" style="font-size:15px">Puts entries, results, questions and announcements back to the starting sample data.</p><button class="btn dark plain" type="button" data-act="reset"><span>Reset demo data</span></button></div>
+      
     </div>
   </div>`;
 }
@@ -1030,13 +1050,7 @@ function listBody(rows = listRows(), people = rows.reduce((a, x) => a + x.member
 /* ---------------- live commentary (posted from commentary.html) ---------------- */
 const COMM_KEY = 'agni5-comm-v1';
 const LOAD_T = Date.now();
-const SAMPLE_COMM = [
-  { id:'s1', t: LOAD_T - 3 * 6e4, ev:'box-cricket', match:'MD12 vs MD15', text:'Sanket smashes a SIX over long-on!', key:1 },
-  { id:'s2', t: LOAD_T - 9 * 6e4, ev:'football', match:'MD10 vs MD13', text:'Half-time at the Sports Ground, 1–1.' },
-  { id:'s3', t: LOAD_T - 16 * 6e4, ev:'valorant', match:'MD12 vs MD15', text:'ACE by Nihal! MD12 take the pistol round.', key:1 },
-  { id:'s4', t: LOAD_T - 24 * 6e4, ev:'chess', text:'Quarter-finals are under way in the Library Hall.' },
-  { id:'s5', t: LOAD_T - 41 * 6e4, ev:'general', text:'Food stalls are open next to the Main Hall.' }
-];
+const SAMPLE_COMM = [];
 const COMM_EV = { general:'General', football:'Football', 'box-cricket':'Box cricket', basketball:'Basketball 3x3', 'tug-of-war':'Tug of war', badminton:'Badminton', valorant:'Valorant', 'ea-fc':'EA Sports FC', bgmi:'BGMI', tekken:'Tekken 8', chess:'Chess', 'photo-hunt':'Photo hunt', carrom:'Carrom', quiz:'Quiz', 'cultural-show':'Cultural night' };
 function commLines() { try { const s = JSON.parse(localStorage.getItem(COMM_KEY)); if (s && s.lines && s.lines.length) return s.lines; } catch (e) {} return SAMPLE_COMM; }
 const commAgo = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
@@ -1208,7 +1222,6 @@ const A = {
   'k-tie': el => { const m = matchById(ui.keeper); ui.tieAsk = false; const w = finishMatch(m, el.dataset.v); renderOrg(); ($('#kM') || $('#orgBox'))?.focus(); toast(`Result saved. ${w} win on ${tieWord(m.ev)}.`); },
   'k-tie-cancel': () => { ui.tieAsk = false; renderOrgKeep(); },
   'ann-del': el => { S.anns.splice(+el.dataset.i, 1); save(); renderOrg(); toast('Announcement deleted'); },
-  reset: () => { S = freshSaved(); save(); M = structuredClone(MATCHES); liveResults = []; ensureBracketMatches(); demoBump = 0; renderOrg(); setLiveFlag(); toast('Demo data and matches reset'); },
   toast: el => toast(el.dataset.v),
   'to-bracket': el => { ui.bracket = el.dataset.v; },
   mtile: el => openLightbox(+el.dataset.cur),
@@ -1342,7 +1355,7 @@ document.addEventListener('submit', ev => {
     if (!b) bad.push('a-batch');
     if (q.length < 10) bad.push('a-q');
     if (markBad(f, bad)) return;
-    S.questions.unshift({ who:`${b} student`, ev: fd.get('ev'), when:'just now', q, a:'' }); save();
+    S.questions.unshift({ id:newId(), t:Date.now(), who:`${b} student`, ev: fd.get('ev'), when:'just now', q, a:'' }); save();
     $('#qList').innerHTML = qList(); f.reset(); supportEv = '';
     toast('Question sent. The organisers will answer here.');
   }
@@ -1350,7 +1363,7 @@ document.addEventListener('submit', ev => {
   if (kind === 'ann') {
     const t = $('#an-t').value.trim(); if (markBad(f, t ? [] : ['an-t'])) return;
     S.anns.forEach(a => delete a.isNew);
-    S.anns.unshift({ when:'Just now', tag: $('#an-tag').value, title: t, body: $('#an-b').value.trim(), isNew:true }); save(); renderOrg();
+    S.anns.unshift({ id:newId(), t:Date.now(), when:'Just now', tag: $('#an-tag').value, title: t, body: $('#an-b').value.trim(), isNew:true }); save(); renderOrg();
     toast('Announcement posted to the home page');
   }
   if (kind === 'place') {
@@ -1437,7 +1450,7 @@ addEventListener('popstate', () => {
 });
 /* drawer */
 const menuBtn = $('#menuBtn'), drawer = $('#drawer');
-const behind = () => [view, $('.footer'), $('#ribbon')];
+const behind = () => [view, $('.footer')];
 function closeDrawer(quiet) { if (drawer.hidden) return; if (!quiet) backDrop('drawer'); drawer.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Open menu'); behind().forEach(x => x && (x.inert = false)); if ($('#modal').hidden) document.body.classList.remove('locked'); }
 menuBtn.addEventListener('click', () => {
   if (!drawer.hidden) return closeDrawer();
@@ -1449,8 +1462,8 @@ menuBtn.addEventListener('click', () => {
 });
 
 
-/* ribbon */
-try { if (sessionStorage.getItem('agni5-ribbon')) $('#ribbon').hidden = true; } catch (e) { /* ignore */ }
+
+
 
 /* toast */
 let toastT;
@@ -1486,26 +1499,10 @@ const SIM = {
   chess: m => { const n = (parseInt(m.clock.replace(/\D/g, '')) || 1) + 2; m.clock = `Move ${n}`; if (n > 30 && Math.random() < .12) { const r = Math.random(); if (r < .4) m.sa = 1; else if (r < .8) m.sb = 1; else { m.sa = .5; m.sb = .5; } return 'end'; } },
   'tug-of-war': m => { if (Math.max(m.sa, m.sb) >= 2) return 'end'; if (Math.random() < .25) { const s = Math.random() < .5 ? 'a' : 'b'; m['s' + s]++; m.clock = `Pull ${m.sa + m.sb + 1}`; pushFeed(m, `${m[s]} win the pull`, true); } }
 };
-setInterval(() => {
-  if (document.hidden || window.AGNI_ONLINE) return;   // online: real scores come from the Control room
-  const keeperLock = current === 'organiser' && ui.orgTab === 'keeper' ? ui.keeper : '';
-  M.filter(m => m.status === 'live' && m.id !== keeperLock && !ctrlled(m.id)).forEach(m => {
-    const fn = SIM[m.ev]; if (!fn) return;
-    if (fn(m) === 'end') { finishMatch(m); if (current === 'organiser' && ui.orgTab === 'keeper') renderOrg(); } else refreshAll(m);
-  });
-  const liveN = M.filter(m => m.status === 'live').length;
-  if (liveN < 2) {      // the next match kicks off (demo): usually one at a time, now and then two
-    const nxt = M.filter(m => m.status === 'upcoming' && !ctrlled(m.id)).sort(byTime)[0];
-    if (nxt && Math.random() < (liveN ? .04 : .4)) { startMatch(nxt); if (current === 'organiser' && ui.orgTab === 'keeper') renderOrg(); }
-  }
-  if (Math.random() < .25) {
-    demoBump++;
-    const el = $('[data-count="enrolled"]'), b = $('#bump');
-    if (el) { el.textContent = enrolledTotal(); b.classList.add('show'); setTimeout(() => b.classList.remove('show'), 1800); }
-  }
-}, 6000);
+/* matches only change when the Control room changes them: no automatic demo */
 
 function applyCtrl() {
+  ensureBracketMatches();
   C.extra.forEach(x => { if (!M.some(m => m.id === x.id)) M.push({ sa:0, sb:0, status:'upcoming', clock:'', feed:[], ...x }); });
   Object.entries(C.m).forEach(([id, o]) => { const m = M.find(x => x.id === id); if (m) Object.assign(m, o, { feed: o.feed || m.feed }); });
   ensureBracketMatches();
@@ -1592,11 +1589,12 @@ function softRefresh() {
 }
 setInterval(() => { if (softPending) softRefresh(); }, 2500);
 addEventListener('storage', ev => {
-  if (ev.key === KEY) { try { const s = JSON.parse(ev.newValue); if (s && s.v === 2) S = Object.assign(freshSaved(), s); } catch (e) { return; } softRefresh(); }
+  if (ev.key === KEY) { try { const s = JSON.parse(ev.newValue); if (s && s.v === 2) S = Object.assign(freshSaved(), s); } catch (e) { return; } applyPay(); softRefresh(); }
+  if (ev.key === PAYKEY) { applyPay(); softRefresh(); }
   if (ev.key === MKEY) { try { MO = JSON.parse(ev.newValue) || []; } catch (e) { return; } syncGallery(); softRefresh(); }
 });
 
 addEventListener('hashchange', go);
-addEventListener('storage', ev => { if (ev.key === 'agni5-match-v1' && current === 'brackets') { view.innerHTML = V.brackets(); applyWidths(view); } });
+addEventListener('storage', ev => { if (ev.key !== 'agni5-match-v1') return; readCtrl(); applyCtrl(); rerenderFromCtrl(); snapshot(); if (current === 'brackets') { view.innerHTML = V.brackets(); applyWidths(view); } });
 go();
 }

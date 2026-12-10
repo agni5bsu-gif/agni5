@@ -99,7 +99,7 @@ select:focus,input:focus{outline:none;border-color:var(--flame);box-shadow:0 0 0
 </style>
 </head>
 <body data-staff="control">
-<script>window.AGNI_USES=['agni5-ctrl-v1','agni5-snap-v1'];</script>
+<script>window.AGNI_USES=['agni5-ctrl-v1','agni5-snap-v1','agni5-match-v1'];</script>
 <script src="sync.js"></script>
 <script src="staff-gate.js"></script>
 <div class="app">
@@ -172,7 +172,8 @@ function planTable() {
 }
 /* matches: the website's list, with the control room's changes on top */
 function matches() {
-  const base = SNAP ? SNAP.matches : planMatches();
+  const base0 = SNAP ? SNAP.matches : planMatches();
+  const base = [...base0, ...deskMatches().filter(d => !base0.some(m => m.id === d.id))];
   const all = [...base];
   C.extra.forEach(x => { if (!all.some(m => m.id === x.id)) all.push({ sa:0, sb:0, status:'upcoming', clock:'', feed:[], ...x }); });
   return all.map(m => C.m[m.id] ? { ...m, ...C.m[m.id] } : m);
@@ -366,7 +367,7 @@ function endMatch(m, w) {
   else toast(`${win} win`);
   endAsk = false; render();
 }
-addEventListener('storage', e => { if (e.key === SNAPKEY || e.key === CKEY) { load(); if (!document.activeElement || !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); } });
+addEventListener('storage', e => { if (e.key === SNAPKEY || e.key === CKEY || e.key === 'agni5-match-v1') { load(); if (!document.activeElement || !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); } });
 function onBack() { if (openId) { openId = null; endAsk = false; render(); } }
 render();
 })();

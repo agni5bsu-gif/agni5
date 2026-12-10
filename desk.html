@@ -60,7 +60,7 @@ main{padding:14px 16px 0}
 </style>
 </head>
 <body data-staff="desk">
-<script>window.AGNI_USES=['agni5-match-v1'];</script>
+<script>window.AGNI_USES=['agni5-match-v1','agni5-demo-v2','agni5-pay-v1'];</script>
 <script src="sync.js"></script>
 <script src="staff-gate.js"></script>
 <div class="app">
@@ -254,22 +254,29 @@ const FIRST = ['Rahul','Meera','Aman','Divya','Sara','Nihal','Arjun','Sneha','Vi
 const ACTS = [['Dance','dance crew','Kathak solo'],['Singing','acoustic duo','Malayalam song'],['Dance','bhangra crew','contemporary dance'],['Skit / drama','skit team','monologue'],['Instrumental / band','band','violin piece'],['Stand-up / comedy','comedy duo','stand-up set'],['Dance','hip-hop crew','semi-classical dance'],['Singing','choir','Hindi medley'],['Poetry / spoken word','poetry circle','spoken word']];
 const TEAMS = ['Strikers','Phoenix','Inferno','Night Owls','Blaze','Titans','Embers','Wolves','Spark','Comets','Vipers','Rising','Ravens','Cobras'];
 
-/* sample paid entries per event (stand-in for the real enrollment list) */
-let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
-const nm = () => `${pick(FIRST)} ${'MKPSVTRANJBLDGHC'[Math.floor(rnd() * 16)]}.`;
-const ENTRIES = {};
-EVENTS.forEach(e => {
-  const used = new Set();
-  ENTRIES[e.id] = Array.from({ length: e.n }, (_, i) => {
-    const b = pick(BATCHES), size = e.min + Math.floor(rnd() * (e.max - e.min + 1)), members = Array.from({ length: size }, nm);
-    const act = e.type === 'act' ? pick(ACTS) : null;
-    let label = act ? (size > 1 ? `${b} ${act[1]}` : `${members[0]}: ${act[2]}`) : e.type === 'team' ? `${b} ${pick(TEAMS)}` : `${members[0]} (${b})`;
-    while (used.has(label)) label += ' B'; used.add(label);
-    return { id:`${e.id}-${i + 1}`, label, short: e.type === 'team' || act ? label : members[0], batch:b, members, code:`AGNI-${b}-${String(100 + i).padStart(3, '0')}`,
-      ...(act ? { type:act[0], mins: 3 + Math.floor(rnd() * 6), needs: pick(['', '', '2 handheld mics', 'Plays own track from a pen drive', 'Needs a chair and 1 mic', 'Keyboard on stage']) } : {}) };
+/* the real entries, from the website's enrollments (shared through Supabase).
+   Paid events: only entries the payments team has marked paid (or that are approved / checked in).
+   Free events (cultural acts): every entry that hasn't been rejected. */
+const ENTRIES_KEY = 'agni5-demo-v2', PAY_KEY = 'agni5-pay-v1';
+const ENTRIES = {}, ENT = {};
+function loadEntries() {
+  let list = [], marks = {};
+  try { list = (JSON.parse(localStorage.getItem(ENTRIES_KEY)) || {}).entries || []; } catch (e) { list = []; }
+  try { marks = (JSON.parse(localStorage.getItem(PAY_KEY)) || {}).marks || {}; } catch (e) { marks = {}; }
+  EVENTS.forEach(e => { ENTRIES[e.id] = []; });
+  Object.keys(ENT).forEach(k => delete ENT[k]);
+  list.forEach(x => {
+    const e = EV[x.ev]; if (!e || x.status === 'rejected') return;
+    const paid = !!marks[x.code] || ['paid', 'confirmed', 'checked'].includes(x.status);
+    if (e.type !== 'act' && !paid) return;
+    const members = x.members && x.members.length ? x.members : [x.name];
+    const label = e.type === 'act' ? (x.team || x.name) : e.type === 'team' ? (x.team || `${x.batch} team`) : `${x.name} (${x.batch})`;
+    const item = { id:x.code, label, short: e.type === 'solo' ? x.name : label, batch:x.batch, members, code:x.code,
+      ...(e.type === 'act' ? { type:x.actType || 'Act', mins: +x.mins || 5, needs:x.needs || '' } : {}) };
+    ENTRIES[e.id].push(item); ENT[item.id] = item;
   });
-});
-const ENT = Object.fromEntries(Object.values(ENTRIES).flat().map(x => [x.id, x]));
+}
+loadEntries();
 
 /* storage */
 const KEY = 'agni5-match-v1';
@@ -357,7 +364,7 @@ function listView() {
   $('#main').innerHTML = cats.map(c => `<h2 class="cat-h">${CATS[c]}</h2>` + EVENTS.filter(e => e.cat === c).map(e => {
     const st = status(e), live = /live/.test(st);
     return `<button class="evrow" type="button" data-ev="${e.id}"><b>${esc(e.name)}</b><span class="arrow" aria-hidden="true">›</span>
-      <small>${ENTRIES[e.id].length} ${e.type === 'act' ? 'acts · free' : `paid ${e.type === 'team' ? 'teams' : 'players'}`} · ${live ? '<span class="tag live">Live</span> ' : ''}${esc(st)}${ST.draws[e.id] ? ({ draft:' · <span class="tag">Draft</span>', dirty:' · <span class="tag gold">Not published</span>', live:' · <span class="tag ok">On website</span>' })[pubState(e.id)] : ''}</small></button>`;
+      <small>${ENTRIES[e.id].length} ${e.type === 'act' ? (ENTRIES[e.id].length === 1 ? 'act · free' : 'acts · free') : `paid ${e.type === 'team' ? (ENTRIES[e.id].length === 1 ? 'team' : 'teams') : (ENTRIES[e.id].length === 1 ? 'player' : 'players')}`} · ${live ? '<span class="tag live">Live</span> ' : ''}${esc(st)}${ST.draws[e.id] ? ({ draft:' · <span class="tag">Draft</span>', dirty:' · <span class="tag gold">Not published</span>', live:' · <span class="tag ok">On website</span>' })[pubState(e.id)] : ''}</small></button>`;
   }).join('')).join('');
 }
 function eventView() {
@@ -619,7 +626,7 @@ document.addEventListener('change', ev => {
   if (t.dataset.js) { const D = ST.draws[ui.ev], v = t.value.trim().replace(',', '.'); if (v === '') delete D.scores[t.dataset.js]; else if (!isNaN(+v)) D.scores[t.dataset.js] = +v; else t.value = ''; save(); }
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
-addEventListener('storage', e => { if (e.key !== KEY) return; try { const n = JSON.parse(e.newValue); if (n) ST = Object.assign({ draws:{}, checked:{}, published:{} }, n); } catch (x) { return; } if ($('#sheet').hidden) render(); });
+addEventListener('storage', e => { if (e.key === ENTRIES_KEY || e.key === PAY_KEY) { loadEntries(); render(); return; } if (e.key !== KEY) return; try { const n = JSON.parse(e.newValue); if (n) ST = Object.assign({ draws:{}, checked:{}, published:{} }, n); } catch (x) { return; } if ($('#sheet').hidden) render(); });
 function onBack() { if (!$('#sheet').hidden) return closeSheet(true); if (ui.view === 'event') { ui.view = 'list'; render(); $(`[data-ev="${ui.ev}"]`)?.focus(); } }
 render();
 }

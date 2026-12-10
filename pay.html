@@ -33,7 +33,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 </style>
 </head>
 <body data-staff="pay">
-<script>window.AGNI_USES=['agni5-pay-v1'];</script>
+<script>window.AGNI_USES=['agni5-pay-v1','agni5-demo-v2'];</script>
 <script src="sync.js"></script>
 <script src="staff-gate.js"></script>
 
@@ -199,7 +199,7 @@ const CATS = { esports:'Esports', sports:'Sports', games:'Small games' };   // c
 /* same events and fees as the Agni 5.0 site */
 const EVENTS = [
   ['valorant','esports','Valorant','team',15,5,6],['ea-fc','esports','EA Sports FC','solo',3],['bgmi','esports','BGMI squads','team',10,4,4],['tekken','esports','Tekken 8','solo',3],
-  ['football','sports','Football (7-a-side)','team',20,7,10],['box-cricket','sports','Box cricket','team',15,6,8],['basketball','sports','Basketball 3x3','team',10,3,4],
+  ['football','sports','Football','team',20,7,10],['box-cricket','sports','Box cricket','team',15,6,8],['basketball','sports','Basketball 3x3','team',10,3,4],
   ['tug-of-war','sports','Tug of war','team',10,8,8],['badminton','sports','Badminton singles','solo',3],
   ['chess','games','Chess','solo',2],['photo-hunt','games','Photo scavenger hunt','team',6,2,4],['carrom','games','Carrom doubles','team',4,2,2],['quiz','games','Med & pop-culture quiz','team',6,2,3]
 ].map(([id, cat, name, type, fee, min, max]) => ({ id, cat, name, type, fee, min, max }));
@@ -209,19 +209,16 @@ const FIRST = ['Rahul','Meera','Aman','Divya','Sara','Nihal','Arjun','Sneha','Vi
 const LAST = 'MKPSVTRANJBLDGHC';
 const TEAMS = ['Strikers','Phoenix','Inferno','Night Owls','Blaze','Titans','Embers','Wolves','Spark','Comets','Vipers','Rising'];
 
-/* deterministic sample entries */
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const pick = a => a[Math.floor(rnd() * a.length)];
-const nm = () => `${pick(FIRST)} ${pick([...LAST])}.`;
-const NOW = Date.now();
-const SAMPLE = Array.from({ length: 42 }, (_, i) => {
-  const e = EVENTS[Math.floor(rnd() * EVENTS.length)], b = pick(BATCHES), n = e.type === 'team' ? e.min + Math.floor(rnd() * (e.max - e.min + 1)) : 1;
-  const members = Array.from({ length: n }, nm);
-  const ageH = Math.floor(rnd() * 70) + 1;
-  return { code:`AGNI-${b}-${String(41 + i).padStart(3, '0')}`, ev:e.id, batch:b, name:members[0], team: e.type === 'team' ? `${b} ${pick(TEAMS)}` : '', members,
-    phone:`+995 5${Math.floor(rnd() * 90 + 10)} ${Math.floor(rnd() * 90 + 10)} ${Math.floor(rnd() * 90 + 10)} ${Math.floor(rnd() * 90 + 10)}`, at: NOW - ageH * 36e5,
-    paid: rnd() < .42 ? { how: rnd() < .7 ? 'transfer' : 'cash', amount: e.fee, at: NOW - Math.floor(rnd() * ageH) * 36e5 } : null };
-});
+/* the real entries, from the website's enrollments (shared through Supabase) */
+const ENTRIES_KEY = 'agni5-demo-v2';
+let SAMPLE = [];
+function loadEntries() {
+  let list = [];
+  try { list = (JSON.parse(localStorage.getItem(ENTRIES_KEY)) || {}).entries || []; } catch (e) { list = []; }
+  SAMPLE = list.filter(x => EV[x.ev] && x.status !== 'rejected').map(x => ({ code:x.code, ev:x.ev, batch:x.batch, name:x.name, team:x.team || '', members:x.members || [x.name],
+    phone:x.phone || '', at: x.at || Date.now(), paid:null }));
+}
+loadEntries();
 
 /* storage */
 const KEY = 'agni5-pay-v1';
@@ -232,9 +229,9 @@ const payOf = x => (x.code in ST.marks) ? ST.marks[x.code] : x.paid;   // marks 
 const ui = { tab:'due', q:'', cat:'all', ev:'all', batch:'all', show:20 };
 
 /* helpers */
-const ago = t => { const m = Math.round((NOW - t) / 6e4); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const hhmm = t => new Date(t).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-const left = x => 48 - (NOW - x.at) / 36e5;
+const left = x => 48 - (Date.now() - x.at) / 36e5;
 const digits = p => p.replace(/\D/g, '');
 function payMsg(x) {
   const e = EV[x.ev];
@@ -327,7 +324,7 @@ function paySheet(code) {
   });
 }
 function settingsSheet() {
-  openSheet(`<h2 id="sheetTitle">Settings</h2><p class="sub">Saved on this phone only.</p>
+  openSheet(`<h2 id="sheetTitle">Settings</h2><p class="sub">The bank details are shared with the whole payments team. The category choice stays on this phone.</p>
     <form id="setForm" novalidate>
       <div class="f"><label for="sCat">Open the app on</label><select id="sCat">${['all', ...Object.keys(CATS)].map(c => `<option value="${c}"${ST.cat === c ? ' selected' : ''}>${c === 'all' ? 'All categories' : CATS[c]}</option>`).join('')}</select></div>
       <div class="f"><label for="sBank">Bank details sent to students</label><textarea id="sBank">${esc(ST.bank)}</textarea><span style="font-size:13px;color:var(--dim)">Goes into every WhatsApp message, under the fee.</span></div>
@@ -369,7 +366,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#she
 
 /* start */
 ui.cat = ST.cat; render();
-addEventListener('storage', e => { if (e.key !== KEY) return; try { const n = JSON.parse(e.newValue); if (n) ST = Object.assign(ST, n); } catch (x) { return; } if ($('#sheet').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) render(true); });
+addEventListener('storage', e => { if (e.key === ENTRIES_KEY) { loadEntries(); if ($('#sheet').hidden) render(true); return; } if (e.key !== KEY) return; try { const n = JSON.parse(e.newValue); if (n) ST = Object.assign(ST, n); } catch (x) { return; } if ($('#sheet').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) render(true); });
 function onBack() { if (!$('#sheet').hidden) closeSheet(true); }
 }
 </script>
