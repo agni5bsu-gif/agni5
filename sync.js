@@ -20,7 +20,7 @@
     'agni5-moments-v1': { '':'id' },
     'agni5-pay-v1':     { marks:'#map' },
     'agni5-comm-v1':    { lines:'id' },
-    'agni5-ctrl-v1':    { m:'#map' },
+    'agni5-ctrl-v1':    { m:'#map', sched:'#map', events:'#map' },
     'agni5-match-v1':   { draws:'#map', checked:'#map', published:'#map' },
     'agni5-snap-v1':    {}
   };

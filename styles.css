@@ -1050,3 +1050,15 @@ a.stool:hover,button.stool:hover{border-color:var(--gold);background:rgba(40,20,
 @media (max-width:760px){.modal:has(.modal-card.full){padding:0}.modal-card.full{height:100vh;height:100dvh;border:0}}
 .lb-row:nth-child(1) .lb-track{border-color:var(--gold)}
 #embersAll{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+
+/* commentator's "Live now" card on the home page */
+.now-card{display:grid;gap:8px;margin-bottom:26px;padding:20px 22px;text-decoration:none;color:inherit}
+.now-card .tag{justify-self:start}
+.now-t{font:800 clamp(24px,4vw,32px)/1.1 var(--num);letter-spacing:.02em}
+.now-l{color:var(--bone,#f5e8dc);opacity:.9}
+/* schedule by week */
+.s-week{margin-bottom:28px}
+.s-week>h3{margin:0 0 10px;font-size:clamp(18px,2.4vw,22px)}
+.s-week.past{opacity:.7}
+.s-day{margin:16px 0 6px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--ash,#bda79a)}
+.s-day.today{color:var(--gold,#ffc85e)}

@@ -29,8 +29,8 @@ button,input,select{font:inherit;color:inherit}
 .top h1{flex:1;margin:0;font:800 22px/1.05 var(--num);letter-spacing:.02em}
 .top h1 small{display:block;font:500 12.5px/1.3 var(--body);color:var(--dim);letter-spacing:0}
 .top a{color:var(--flame);font:700 14px/1 var(--body);min-height:44px;display:flex;align-items:center}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}
-.tabs button{border:0;background:none;color:var(--ash);font:800 18px/1 var(--num);letter-spacing:.03em;padding:12px 4px 13px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px}
+.tabs button{border:0;background:none;color:var(--ash);font:800 16px/1 var(--num);letter-spacing:.02em;padding:12px 2px 13px;cursor:pointer;border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{color:var(--gold);border-color:var(--gold)}
 h2{font:800 24px/1.1 var(--num);letter-spacing:.02em;margin:22px 0 10px}
 h3{font:800 19px/1.1 var(--num);letter-spacing:.02em;margin:18px 0 8px;color:var(--ash)}
@@ -96,18 +96,26 @@ select:focus,input:focus{outline:none;border-color:var(--flame);box-shadow:0 0 0
 .toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.25s;background:var(--gold);color:#2a1300;font:700 15px/1.3 var(--body);padding:12px 16px;max-width:min(92vw,460px);border-radius:6px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+h3.wk{margin:22px 0 8px;font-size:15px;letter-spacing:.02em;color:var(--gold)}
+.tm .dl{display:block;font-size:12px;font-weight:600;opacity:.8}
+.shifts{margin-bottom:4px}
+textarea{background:var(--plate2);color:inherit;border:1px solid var(--line2);border-radius:10px;padding:10px;font:inherit}
+input[type=date]{color-scheme:dark}
+.edit input,.edit select{width:100%;box-sizing:border-box}
+[hidden]{display:none!important}
 </style>
 </head>
 <body data-staff="control">
 <script>window.AGNI_USES=['agni5-ctrl-v1','agni5-snap-v1','agni5-match-v1'];</script>
-<script src="sync.js"></script>
-<script src="staff-gate.js"></script>
+<script src="sync.js?v=4"></script>
+<script src="staff-gate.js?v=4"></script>
 <div class="app">
   <header class="top">
     <div class="top-row"><a href="index.html" aria-label="Agni website home" style="display:flex"><img src="img/agni-flame-sm.png" alt=""></a><h1>Agni Control room<small>Changes show on the website straight away</small></h1><a href="index.html#live">Website</a></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-live" aria-selected="true" data-tab="live">Live</button>
       <button role="tab" id="t-sched" aria-selected="false" data-tab="sched">Schedule</button>
+      <button role="tab" id="t-ev" aria-selected="false" data-tab="ev">Events</button>
       <button role="tab" id="t-lb" aria-selected="false" data-tab="lb">Leaderboard</button>
     </div>
   </header>
@@ -115,7 +123,7 @@ select:focus,input:focus{outline:none;border-color:var(--flame);box-shadow:0 0 0
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js"></script>
+<script src="data.js?v=4"></script>
 <script>
 (() => {
 'use strict';
@@ -128,37 +136,29 @@ addEventListener('popstate', () => { if (NAV.skip) { NAV.skip--; return; } if (!
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const CKEY = 'agni5-ctrl-v1', SNAPKEY = 'agni5-snap-v1';
-const EVN = Object.fromEntries(EVENTS.map(e => [e.id, e]));
-const DAYS = FEST.days;
-const dayLabel = id => (DAYS.find(d => d.id === id) || {}).label || id;
+const EVN = {};
+const $$ = (q, r = document) => [...r.querySelectorAll(q)];
+/* re-read the organisers' event changes (this phone's or another's) */
+function applyEdits() { applyEventEdits(); Object.keys(EVN).forEach(k => delete EVN[k]); EVENTS.forEach(e => { EVN[e.id] = e; }); }
+applyEdits();
 
 /* store */
-let C = { m:{}, extra:[], sched:{}, add:[], results:[], adj:[] };
+let C = { m:{}, extra:[], sched:{}, add:[], results:[], adj:[], events:{} };
 let SNAP = null;
 function load() {
-  try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c) C = Object.assign({ m:{}, extra:[], sched:{}, add:[], results:[], adj:[] }, c); } catch (e) { /* ignore */ }
+  try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c) C = Object.assign({ m:{}, extra:[], sched:{}, add:[], results:[], adj:[], events:{} }, c); } catch (e) { /* ignore */ }
   try { SNAP = JSON.parse(localStorage.getItem(SNAPKEY)); } catch (e) { SNAP = null; }
 }
 const save = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch (e) { toast('Could not save on this phone'); } };
 load();
 
-/* built-in copy of the fest plan (same as the website's), used when this phone hasn't opened the website */
-function planMatches() {
-  const out = MATCHES.map(m => ({ ...m, feed:[...(m.feed || [])] }));
-  Object.keys(BRACKETS).forEach(key => BRACKETS[key].rounds.forEach((r, ri) => r.games.forEach((g, gi) => {
-    if (g[0] && g[1] && g[4] === 'upcoming' && !out.some(m => m.ev === key && [m.a, m.b].sort().join() === [g[0], g[1]].sort().join()))
-      out.push({ id:`m-${key}-${ri}-${gi}`, ev:key, round:SINGULAR[r.name] + (r.games.length > 1 ? ` ${gi + 1}` : ''), a:g[0], b:g[1], sa:0, sb:0, status:'upcoming', clock:'', venue:(EVN[key] || {}).venue || '', day:r.day, time:r.times[gi], feed:[] });
-  })));
-  return out;
-}
+/* the schedule as planned: ceremonies, each event (until its matches are drawn), and the matches */
 function planSched() {
-  const ms = planMatches();
+  const ms = matches(true), withM = new Set(ms.map(m => m.ev));
   return [
-    ...CEREMONIES.map(c => ({ key:`c:${c.day}:${c.time}:${c.title}`, day:c.day, time:c.time, title:c.title, venue:c.venue, cat:c.cat })),
-    ...EVENTS.filter(e => e.format !== 'knockout').map(e => ({ key:`e:${e.id}`, day:e.day, time:e.time, title: e.format === 'judged' ? e.name : `${e.name}, round 1`, venue:e.venue, cat:e.cat })),
-    ...ms.map(m => ({ key:m.id, day:m.day, time:m.time, title:`${(EVN[m.ev] || {}).name || m.ev} · ${m.round}: ${m.a} vs ${m.b}`, venue:m.venue, cat:(EVN[m.ev] || {}).cat })),
-    ...Object.keys(BRACKETS).flatMap(key => BRACKETS[key].rounds.flatMap((r, ri) => r.games.map((g, gi) => (g[0] && g[1] && g[4] === 'upcoming') || ms.some(m => m.id === `m-${key}-${ri}-${gi}`) ? null : ({
-      key:`b:${key}:${ri}:${gi}`, day:r.day, time:r.times[gi], title:`${(EVN[key] || {}).name || key} · ${SINGULAR[r.name]}${r.games.length > 1 ? ` ${gi + 1}` : ''}: ${g[0] || 'TBD'} vs ${g[1] || 'TBD'}`, venue:(EVN[key] || {}).venue, cat:(EVN[key] || {}).cat })).filter(Boolean)))
+    ...CEREMONIES.map(c => ({ key:`c:${c.title}`, day:c.day, time:c.time, title:c.title, venue:c.venue, cat:c.cat })),
+    ...EVENTS.filter(e => !withM.has(e.id)).map(e => ({ key:`e:${e.id}`, day:e.day, time:e.time, title:e.name, venue:e.venue, cat:e.cat })),
+    ...ms.map(m => ({ key:m.id, day:m.day, time:m.time, title:`${(EVN[m.ev] || {}).name || m.ev} · ${m.round}: ${m.a} vs ${m.b}`, venue:m.venue, cat:(EVN[m.ev] || {}).cat }))
   ];
 }
 function planTable() {
@@ -170,13 +170,15 @@ function planTable() {
   rows.forEach(r => { r.pts = r.g * POINTS.g + r.s * POINTS.s + r.b3 * POINTS.b + r.adj; });
   return rows.sort((a, b) => b.pts - a.pts || b.g - a.g);
 }
-/* matches: the website's list, with the control room's changes on top */
-function matches() {
-  const base0 = SNAP ? SNAP.matches : planMatches();
-  const base = [...base0, ...deskMatches().filter(d => !base0.some(m => m.id === d.id))];
-  const all = [...base];
+/* matches: drawn in the Match Desk, or added here; with this room's scores (and, unless asked not to, new dates) on top */
+function matches(planned) {
+  const all = [...deskMatches()];
   C.extra.forEach(x => { if (!all.some(m => m.id === x.id)) all.push({ sa:0, sb:0, status:'upcoming', clock:'', feed:[], ...x }); });
-  return all.map(m => C.m[m.id] ? { ...m, ...C.m[m.id] } : m);
+  return all.map(m => {
+    const o = C.m[m.id], x = o ? { ...m, ...o } : { ...m }, w = C.sched[m.id];
+    if (w && !planned) Object.assign(x, { day: w.day !== undefined ? w.day : x.day, time: w.time || x.time, venue: w.venue || x.venue });
+    return x;
+  });
 }
 const matchById = id => matches().find(m => m.id === id);
 function setMatch(m, patch) {
@@ -189,13 +191,13 @@ function feedPush(m, text, key) {
 }
 
 /* ui */
-let tab = 'live', openId = null, schedDay = (DAYS[0] || {}).id, editKey = null, endAsk = false, adding = false, schedAdding = false;
+let tab = 'live', openId = null, editKey = null, evEdit = null, evArmDel = false, schedPast = false, endAsk = false, adding = false, schedAdding = false;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2600); }
-document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; openId = null; editKey = null; adding = schedAdding = false; render(); }));
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; openId = null; editKey = null; evEdit = null; adding = schedAdding = false; render(); }));
 function render() {
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
-  $('#main').setAttribute('aria-labelledby', { live:'t-live', sched:'t-sched', lb:'t-lb' }[tab]);
-  $('#main').innerHTML = tab === 'live' ? liveView() : tab === 'sched' ? schedView() : lbView();
+  $('#main').setAttribute('aria-labelledby', { live:'t-live', sched:'t-sched', ev:'t-ev', lb:'t-lb' }[tab]);
+  $('#main').innerHTML = tab === 'live' ? liveView() : tab === 'sched' ? schedView() : tab === 'ev' ? eventsView() : lbView();
 }
 const opt = (v, n, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(n)}</option>`;
 const batchSel = (id, sel, blank) => `<select id="${id}">${blank ? opt('', blank, sel) : ''}${BATCHES.map(b => opt(b, b, sel)).join('')}</select>`;
@@ -204,7 +206,7 @@ const batchSel = (id, sel, blank) => `<select id="${id}">${blank ? opt('', blank
 const STEPS = { basketball:[1, 2], 'box-cricket':[1, 4, 6] };
 function liveView() {
   if (openId) return matchView(matchById(openId));
-  const ms = matches(), live = ms.filter(m => m.status === 'live'), up = ms.filter(m => m.status === 'upcoming').sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)), done = ms.filter(m => m.status === 'done');
+  const ms = matches(), live = ms.filter(m => m.status === 'live'), up = ms.filter(m => m.status === 'upcoming').sort((a, b) => whenKey(a).localeCompare(whenKey(b))), done = ms.filter(m => m.status === 'done');
   const card = m => `<button class="card" type="button" data-open="${esc(m.id)}"><span class="t"><span>${esc(EVN[m.ev]?.name || m.ev)} · ${esc(m.round)}</span>${m.status === 'live' ? `<span class="live-tag">Live${m.clock ? ' · ' + esc(m.clock) : ''}</span>` : m.status === 'done' ? '<span>Finished</span>' : `<span>${esc(dayLabel(m.day))} · ${esc(m.time)}</span>`}</span>
     <span class="m"><span>${esc(m.a)}</span>${m.status === 'upcoming' ? '<span class="muted">vs</span>' : `<b>${m.sa} – ${m.sb}</b>`}<span>${esc(m.b)}</span></span></button>`;
   return `<h2>Live now</h2>${live.map(card).join('') || '<p class="empty">No matches running. Start one from the list below.</p>'}
@@ -217,7 +219,7 @@ function addMatchForm() {
     <label class="lbl" for="am-ev">Event</label><select id="am-ev">${EVENTS.filter(e => e.type !== 'act').map(e => opt(e.id, e.name)).join('')}</select>
     <label class="lbl" for="am-r">Round</label><input id="am-r" type="text" placeholder="Quarter-final 1" maxlength="40">
     <div class="grid2"><div><label class="lbl" for="am-a">Batch A</label>${batchSel('am-a', '', 'Choose')}</div><div><label class="lbl" for="am-b">Batch B</label>${batchSel('am-b', '', 'Choose')}</div></div>
-    <div class="grid2"><div><label class="lbl" for="am-d">Day</label><select id="am-d">${DAYS.map(d => opt(d.id, d.label, schedDay)).join('')}</select></div><div><label class="lbl" for="am-t">Time</label><input id="am-t" type="time" value="12:00"></div></div>
+    <div class="grid2"><div><label class="lbl" for="am-d">Date</label><input id="am-d" type="date"></div><div><label class="lbl" for="am-t">Time</label><input id="am-t" type="time" value="12:00"></div></div>
     <label class="lbl" for="am-v">Venue</label><input id="am-v" type="text" placeholder="BSU Sports Ground" maxlength="50">
     <p class="err" id="am-err" hidden></p>
     <div class="grid2"><button class="btn" type="button" data-act="add-save">Add match</button><button class="btn ghost" type="button" data-act="add-cancel">Cancel</button></div></div>`;
@@ -243,37 +245,82 @@ function matchView(m) {
 }
 
 /* ---------- SCHEDULE ---------- */
-function schedItems(day) {
-  const base = SNAP ? SNAP.sched.map(i => ({ ...i })) : planSched();
-  // the website's snapshot already has changes applied; show the original time for reference
-  const extra = C.add.filter(a => !base.some(b => b.key === 'a:' + a.id)).map(a => ({ ...a, key:'a:' + a.id }));
-  return [...base, ...extra].map(i => { const o = C.sched[i.key]; return o ? { ...i, time:o.time || i.time, venue:o.venue || i.venue, day:o.day || i.day, note:o.note || '' } : i; })
-    .filter(i => i.day === day).sort((a, b) => a.time.localeCompare(b.time));
+function schedItems() {
+  const extra = C.add.map(a => ({ ...a, key:'a:' + a.id }));
+  return [...planSched(), ...extra].map(i => {
+    const o = C.sched[i.key]; if (!o) return i;
+    const day = o.day !== undefined ? o.day : i.day, time = o.time || i.time, moved = day !== i.day || time !== i.time;
+    const f = i.day ? { day:i.day, time:i.time } : o.from;
+    return { ...i, orig:{ day:i.day, time:i.time }, day, time, venue:o.venue || i.venue, note:o.note || '', was: moved && f && (f.day !== day || f.time !== time) ? (day !== f.day ? `${dayShort(f.day)} ${f.time}` : f.time) : '' };
+  }).sort((a, b) => whenKey(a).localeCompare(whenKey(b)));
 }
 function schedView() {
-  const items = schedItems(schedDay);
-  return `<div class="chips" style="margin-top:14px" role="group" aria-label="Day">${DAYS.map(d => `<button class="chip" type="button" data-day="${d.id}" aria-pressed="${d.id === schedDay}">${esc(d.label)}</button>`).join('')}</div>
-    <p class="note" style="margin-top:10px">Tap anything to change its time or venue, or mark it delayed, moved or cancelled.</p>
-    ${items.map(i => `<button class="si${i.note === 'Cancelled' ? ' cancelled' : ''}" type="button" data-edit="${esc(i.key)}"><span class="tm">${esc(i.time)}${i.was ? `<s>${esc(i.was)}</s>` : ''}</span><span><span class="ti">${esc(i.title)}</span> ${i.note ? `<span class="tagn ${i.note.toLowerCase()}">${esc(i.note)}</span>` : ''}<br><span class="vn">${esc(i.venue || '')}</span></span></button>${editKey === i.key ? editForm(i) : ''}`).join('')}
+  const items = schedItems(), thisW = weekOf(todayISO()), groups = new Map(), tba = [];
+  items.forEach(i => { if (!i.day) { tba.push(i); return; } const w = weekOf(i.day); if (!groups.has(w)) groups.set(w, []); groups.get(w).push(i); });
+  const weeks = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  const past = weeks.filter(([w]) => w < thisW), rest = weeks.filter(([w]) => w >= thisW);
+  const row = i => `<button class="si${i.note === 'Cancelled' ? ' cancelled' : ''}" type="button" data-edit="${esc(i.key)}"><span class="tm">${i.day ? `<b class="dl">${esc(dayShort(i.day))}</b>${esc(i.time)}` : 'No date'}${i.was ? `<s>${esc(i.was)}</s>` : ''}</span><span><span class="ti">${esc(i.title)}</span> ${i.note ? `<span class="tagn ${i.note.toLowerCase()}">${esc(i.note)}</span>` : ''}<br><span class="vn">${esc(i.venue || '')}</span></span></button>${editKey === i.key ? editForm(i) : ''}`;
+  const week = (title, list) => `<h3 class="wk">${esc(title)}</h3>${list.map(row).join('')}`;
+  return `<p class="note" style="margin-top:14px">Tap anything to set its date, push it back or forward, change the venue, or mark it delayed, moved or cancelled. The website updates straight away.</p>
+    ${past.length ? `<button class="btn ghost sm" type="button" data-act="sched-past">${schedPast ? 'Hide earlier weeks' : `Show earlier weeks (${past.length})`}</button>${schedPast ? past.map(([w, l]) => week(weekLabel(w), l)).join('') : ''}` : ''}
+    ${rest.map(([w, l]) => week(weekLabel(w), l)).join('')}
+    ${tba.length ? week('No date yet', tba) : ''}
+    ${!items.length ? '<p class="empty">Nothing on the schedule yet.</p>' : ''}
     ${schedAdding ? addSchedForm() : '<button class="btn ghost" type="button" data-act="sadd-open">Add to the schedule</button>'}`;
 }
+const SHIFTS = [[-60, '−1 h'], [-15, '−15 min'], [15, '+15 min'], [60, '+1 h'], [1440, '+1 day'], [10080, '+1 week']];
 function editForm(i) {
   const o = C.sched[i.key] || {}, note = o.note || '';
   return `<div class="edit">
-    <div class="grid2"><div><label class="lbl" for="se-t">Time</label><input id="se-t" type="time" value="${esc(i.time)}"></div><div><label class="lbl" for="se-d">Day</label><select id="se-d">${DAYS.map(d => opt(d.id, d.label, i.day)).join('')}</select></div></div>
+    <div class="grid2"><div><label class="lbl" for="se-d">Date</label><input id="se-d" type="date" value="${esc(i.day || '')}"></div><div><label class="lbl" for="se-t">Time</label><input id="se-t" type="time" value="${esc(i.time || '')}"></div></div>
+    <label class="lbl">Push back or bring forward</label>
+    <div class="chips shifts" role="group" aria-label="Move by">${SHIFTS.map(([n, l]) => `<button class="chip" type="button" data-shift="${n}">${l}</button>`).join('')}</div>
     <label class="lbl" for="se-v">Venue</label><input id="se-v" type="text" value="${esc(i.venue || '')}" maxlength="50">
     <label class="lbl">Status</label><div class="chips" role="group" aria-label="Status">${['', 'Delayed', 'Moved', 'Cancelled'].map(n => `<button class="chip" type="button" data-note="${n}" aria-pressed="${n === note}">${n || 'On time'}</button>`).join('')}</div>
+    ${i.orig && i.orig.day ? `<p class="note" style="margin:8px 0 0">Originally ${esc(dayLabel(i.orig.day))}, ${esc(i.orig.time)}</p>` : ''}
     <div class="grid2"><button class="btn" type="button" data-act="se-save" data-k="${esc(i.key)}">Save</button><button class="btn ghost" type="button" data-act="se-reset" data-k="${esc(i.key)}">Undo changes</button></div></div>`;
 }
 function addSchedForm() {
   return `<div class="edit"><h3 style="margin-top:0">Add to the schedule</h3>
     <label class="lbl" for="sa-ti">What</label><input id="sa-ti" type="text" placeholder="Prize giving for small games" maxlength="70">
-    <div class="grid2"><div><label class="lbl" for="sa-d">Day</label><select id="sa-d">${DAYS.map(d => opt(d.id, d.label, schedDay)).join('')}</select></div><div><label class="lbl" for="sa-t">Time</label><input id="sa-t" type="time" value="12:00"></div></div>
+    <div class="grid2"><div><label class="lbl" for="sa-d">Date</label><input id="sa-d" type="date"></div><div><label class="lbl" for="sa-t">Time</label><input id="sa-t" type="time" value="12:00"></div></div>
     <label class="lbl" for="sa-v">Venue</label><input id="sa-v" type="text" placeholder="Main Hall" maxlength="50">
     <label class="lbl" for="sa-c">Category</label><select id="sa-c">${CATS.map(c => opt(c.id, c.name)).join('')}</select>
     <p class="err" id="sa-err" hidden></p>
     <div class="grid2"><button class="btn" type="button" data-act="sadd-save">Add</button><button class="btn ghost" type="button" data-act="sadd-cancel">Cancel</button></div></div>`;
 }
+
+/* ---------- EVENTS: organisers add, edit and remove events ---------- */
+const TYPES = [['solo', 'Solo'], ['team', 'Team'], ['act', 'Stage act (free)']];
+function eventsView() {
+  if (evEdit) return eventForm(evEdit === 'new' ? null : EVN[evEdit]);
+  return `<p class="note" style="margin-top:14px">These are the events people can enroll in. Changes show on the website, in Payments and in the Match Desk.</p>
+    ${CATS.map(c => { const list = EVENTS.filter(e => e.cat === c.id); return `<h3 class="wk">${esc(c.name)}</h3>${list.map(e => `<button class="si" type="button" data-evedit="${esc(e.id)}"><span class="tm">${e.day ? `<b class="dl">${esc(dayShort(e.day))}</b>${esc(e.time)}` : 'No date'}</span><span><span class="ti">${esc(e.name)}</span><br><span class="vn">${e.type === 'act' ? 'Stage act · free' : `${e.type === 'team' ? `Team of ${e.min === e.max ? e.min : `${e.min}–${e.max}`}` : 'Solo'} · ₾${e.fee}${e.type === 'team' ? ' per team' : ''}`} · ${esc(e.venue || '')}</span></span></button>`).join('') || '<p class="empty">No events in this category.</p>'}`; }).join('')}
+    <button class="btn" type="button" data-act="ev-new" style="margin-top:16px">Add an event</button>`;
+}
+function eventForm(e) {
+  const x = e || { cat:'sports', type:'team', min:2, max:5, fee:10, venue:'', day:'', time:'12:00', deadline:'', format:'knockout', rules:[] };
+  return `<button class="back" type="button" data-act="ev-close">‹ All events</button>
+    <div class="edit"><h3 style="margin-top:0">${e ? 'Edit event' : 'New event'}</h3>
+    <label class="lbl" for="ev-n">Name</label><input id="ev-n" type="text" value="${esc(x.name || '')}" maxlength="50" placeholder="Box cricket">
+    <div class="grid2"><div><label class="lbl" for="ev-c">Category</label><select id="ev-c">${CATS.map(c => opt(c.id, c.name, x.cat)).join('')}</select></div>
+      <div><label class="lbl" for="ev-ty">Type</label><select id="ev-ty">${TYPES.map(([v, n]) => opt(v, n, x.type)).join('')}</select></div></div>
+    <div class="grid2" id="ev-size"${x.type === 'team' ? '' : ' hidden'}><div><label class="lbl" for="ev-mn">Smallest team</label><input id="ev-mn" type="number" inputmode="numeric" min="1" value="${esc(x.min || 1)}"></div>
+      <div><label class="lbl" for="ev-mx">Biggest team</label><input id="ev-mx" type="number" inputmode="numeric" min="1" value="${esc(x.max || 1)}"></div></div>
+    <div class="grid2" id="ev-feerow"${x.type === 'act' ? ' hidden' : ''}><div><label class="lbl" for="ev-f">Entry fee (₾)</label><input id="ev-f" type="number" inputmode="decimal" min="0" value="${esc(x.fee || 0)}"></div>
+      <div><label class="lbl" for="ev-fm">How it's played</label><select id="ev-fm">${[['knockout', 'Knockout'], ['judged', 'Judged']].map(([v, n]) => opt(v, n, x.format)).join('')}</select></div></div>
+    <label class="lbl" for="ev-v">Venue</label><input id="ev-v" type="text" value="${esc(x.venue || '')}" maxlength="50">
+    <div class="grid2"><div><label class="lbl" for="ev-d">Date</label><input id="ev-d" type="date" value="${esc(x.day || '')}"></div><div><label class="lbl" for="ev-t">Time</label><input id="ev-t" type="time" value="${esc(x.time || '')}"></div></div>
+    <label class="lbl" for="ev-dl">Enrollment closes</label><input id="ev-dl" type="date" value="${esc(x.deadline || '')}">
+    <label class="lbl" for="ev-r">Rules (one per line)</label><textarea id="ev-r" rows="4" style="width:100%">${esc((x.rules || []).join('\n'))}</textarea>
+    <p class="err" id="ev-err" hidden></p>
+    <div class="grid2"><button class="btn" type="button" data-act="ev-save" data-id="${esc(e ? e.id : '')}">${e ? 'Save' : 'Add event'}</button>
+      ${e ? `<button class="btn ghost" type="button" data-act="ev-del" data-id="${esc(e.id)}">${evArmDel ? 'Tap again to remove' : 'Remove event'}</button>` : '<button class="btn ghost" type="button" data-act="ev-close">Cancel</button>'}</div>
+    ${e ? '<p class="note" style="margin:8px 0 0">Removing an event hides it from the website. People already enrolled keep their codes.</p>' : ''}</div>`;
+}
+/* show team size only for teams, and no fee or format for free stage acts */
+document.addEventListener('change', ev => { if (ev.target.id !== 'ev-ty') return; const v = ev.target.value; $('#ev-size').hidden = v !== 'team'; $('#ev-feerow').hidden = v === 'act'; });
+const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'event';
 
 /* ---------- LEADERBOARD ---------- */
 function lbView() {
@@ -307,11 +354,18 @@ document.addEventListener('click', ev => {
   if (t.dataset.pt) {
     const k = t.dataset.pt, n = +t.dataset.n, cur = matchById(openId);
     const v = Math.max(0, (+cur['s' + k] || 0) + n);
-    const patch = { ['s' + k]: v }; if (cur.status === 'upcoming' && n > 0) patch.status = 'live';
-    setMatch(cur, patch);
+    const patch = { ['s' + k]: v }, starting = cur.status === 'upcoming' && n > 0;
+    if (starting) { patch.status = 'live'; feedPush(cur, `${cur.a} vs ${cur.b} is under way`, true); }   // scoring a match that hadn't started starts it
+    setMatch(matchById(openId), patch);
     render(); return;
   }
-  if (t.dataset.day) { schedDay = t.dataset.day; editKey = null; render(); return; }
+  if (t.dataset.evedit) { navPush(); evEdit = t.dataset.evedit; evArmDel = false; render(); scrollTo(0, 0); return; }
+  if (t.dataset.shift) {   // push back / bring forward: moves the date and time in the form, and suggests a status
+    const r = shiftWhen($('#se-d').value, $('#se-t').value, +t.dataset.shift);
+    const dayChanged = r.day !== $('#se-d').value; $('#se-d').value = r.day; $('#se-t').value = r.time;
+    const cur = $('.edit [data-note][aria-pressed=true]'); if (!cur || !cur.dataset.note) { const want = dayChanged ? 'Moved' : 'Delayed'; $$('.edit [data-note]').forEach(b => b.setAttribute('aria-pressed', b.dataset.note === want)); }
+    return;
+  }
   if (t.dataset.edit) { editKey = editKey === t.dataset.edit ? null : t.dataset.edit; render(); return; }
   if (t.dataset.note !== undefined) { t.parentElement.querySelectorAll('[data-note]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
   if (t.dataset.rdel !== undefined) { C.results.splice(+t.dataset.rdel, 1); save(); render(); toast('Result removed'); return; }
@@ -330,20 +384,38 @@ document.addEventListener('click', ev => {
       const a = val('am-a'), b = val('am-b');
       if (!a || !b) return showErr('am-err', 'Choose both batches.');
       if (a === b) return showErr('am-err', 'A batch can’t play itself. Choose two different batches.');
-      const x = { id:'x' + Date.now(), ev: val('am-ev'), round: val('am-r') || 'Match', a, b, day: val('am-d'), time: val('am-t') || '12:00', venue: val('am-v') || EVN[val('am-ev')]?.venue || '' };
+      const x = { id:'x' + Date.now(), ev: val('am-ev'), round: val('am-r') || 'Match', a, b, day: val('am-d') || '', time: val('am-t') || '12:00', venue: val('am-v') || EVN[val('am-ev')]?.venue || '' };
       C.extra.push(x); save(); adding = false; openId = x.id; render(); toast('Match added to the schedule'); break;
     }
     case 'se-save': {
       const k = t.dataset.k, note = $('.edit [data-note][aria-pressed=true]')?.dataset.note || '';
-      C.sched[k] = { time: val('se-t'), venue: val('se-v'), day: val('se-d'), note }; save(); editKey = null; render(); toast(note === 'Cancelled' ? 'Marked as cancelled' : 'Schedule updated'); break;
+      const prev = schedItems().find(i => i.key === k) || {}, nd = val('se-d') || '', nt = val('se-t');
+      const moved = prev.day && (prev.day !== nd || prev.time !== nt);   // remember where it was, so the website can cross it out
+      C.sched[k] = { time: nt, venue: val('se-v'), day: nd, note, ...(moved ? { from:{ day:prev.day, time:prev.time } } : C.sched[k]?.from ? { from:C.sched[k].from } : {}) }; save(); editKey = null; render(); toast(note === 'Cancelled' ? 'Marked as cancelled' : 'Schedule updated'); break;
     }
     case 'se-reset': delete C.sched[t.dataset.k]; save(); editKey = null; render(); toast('Back to the original time'); break;
     case 'sadd-open': schedAdding = true; render(); $('#sa-ti').focus(); break;
     case 'sadd-cancel': schedAdding = false; render(); break;
     case 'sadd-save': {
       const ti = val('sa-ti'); if (ti.length < 3) return showErr('sa-err', 'Say what it is.');
-      C.add.push({ id: Date.now().toString(36), title: ti, day: val('sa-d'), time: val('sa-t') || '12:00', venue: val('sa-v'), cat: val('sa-c') });
-      save(); schedAdding = false; schedDay = val('sa-d') || schedDay; render(); toast('Added to the schedule'); break;
+      C.add.push({ id: Date.now().toString(36), title: ti, day: val('sa-d') || '', time: val('sa-t') || '12:00', venue: val('sa-v'), cat: val('sa-c') });
+      save(); schedAdding = false; render(); toast('Added to the schedule'); break;
+    }
+    case 'sched-past': schedPast = !schedPast; render(); break;
+    case 'ev-new': navPush(); evEdit = 'new'; evArmDel = false; render(); scrollTo(0, 0); $('#ev-n').focus(); break;
+    case 'ev-close': navBack(); evEdit = null; render(); break;
+    case 'ev-save': {
+      const name = val('ev-n'); if (name.length < 2) return showErr('ev-err', 'Give the event a name.');
+      const type = val('ev-ty'), mn = Math.max(1, +val('ev-mn') || 1), mx = Math.max(mn, +val('ev-mx') || mn);
+      let id = t.dataset.id; if (!id) { id = slug(name); while (EVN[id]) id += '-2'; }
+      const x = { name, cat: val('ev-c'), type, fee: type === 'act' ? 0 : Math.max(0, +val('ev-f') || 0), venue: val('ev-v'), day: val('ev-d') || '', time: val('ev-t') || '', deadline: val('ev-dl') || '',
+        format: type === 'act' ? 'stage' : val('ev-fm'), rules: $('#ev-r').value.split('\n').map(r => r.trim()).filter(Boolean),
+        ...(type === 'team' ? { min: mn, max: mx } : { min: 1, max: type === 'act' ? 12 : 1 }), ...(type === 'act' ? { maxMin: 8 } : {}) };
+      C.events = C.events || {}; C.events[id] = x; save(); applyEdits(); navBack(); evEdit = null; render(); toast(t.dataset.id ? 'Event updated' : 'Event added to the website'); break;
+    }
+    case 'ev-del': {
+      if (!evArmDel) { evArmDel = true; render(); return; }
+      C.events = C.events || {}; C.events[t.dataset.id] = null; save(); applyEdits(); evArmDel = false; navBack(); evEdit = null; render(); toast('Event removed from the website'); break;
     }
     case 'r-save': {
       const ev = val('r-ev'), p = [val('r-1'), val('r-2'), val('r-3')];
@@ -367,8 +439,8 @@ function endMatch(m, w) {
   else toast(`${win} win`);
   endAsk = false; render();
 }
-addEventListener('storage', e => { if (e.key === SNAPKEY || e.key === CKEY || e.key === 'agni5-match-v1') { load(); if (!document.activeElement || !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); } });
-function onBack() { if (openId) { openId = null; endAsk = false; render(); } }
+addEventListener('storage', e => { if (e.key === SNAPKEY || e.key === CKEY || e.key === 'agni5-match-v1') { load(); applyEdits(); if (!document.activeElement || !/INPUT|SELECT/.test(document.activeElement.tagName)) render(); } });
+function onBack() { if (evEdit) { evEdit = null; evArmDel = false; render(); return; } if (openId) { openId = null; endAsk = false; render(); } }
 render();
 })();
 </script>

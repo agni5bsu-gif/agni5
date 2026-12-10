@@ -33,9 +33,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 </style>
 </head>
 <body data-staff="pay">
-<script>window.AGNI_USES=['agni5-pay-v1','agni5-demo-v2'];</script>
-<script src="sync.js"></script>
-<script src="staff-gate.js"></script>
+<script>window.AGNI_USES=['agni5-pay-v1','agni5-demo-v2','agni5-ctrl-v1'];</script>
+<script src="sync.js?v=4"></script>
+<script src="staff-gate.js?v=4"></script>
 
 <style>
 .login{min-height:100vh;display:grid;place-items:center;padding:24px 18px;background:radial-gradient(80% 60% at 50% 20%,rgba(224,38,43,.25),transparent 70%),var(--bg)}
@@ -184,6 +184,7 @@ main{padding:14px 16px 0}
 .export{margin:18px 0 10px}
 </style>
 
+<script src="data.js?v=4"></script>
 <script>
 {
 'use strict';
@@ -197,12 +198,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const CATS = { esports:'Esports', sports:'Sports', games:'Small games' };   // cultural acts are free, so they never reach the payments app
 /* same events and fees as the Agni 5.0 site */
-const EVENTS = [
-  ['valorant','esports','Valorant','team',15,5,6],['ea-fc','esports','EA Sports FC','solo',3],['bgmi','esports','BGMI squads','team',10,4,4],['tekken','esports','Tekken 8','solo',3],
-  ['football','sports','Football','team',20,7,10],['box-cricket','sports','Box cricket','team',15,6,8],['basketball','sports','Basketball 3x3','team',10,3,4],
-  ['tug-of-war','sports','Tug of war','team',10,8,8],['badminton','sports','Badminton singles','solo',3],
-  ['chess','games','Chess','solo',2],['photo-hunt','games','Photo scavenger hunt','team',6,2,4],['carrom','games','Carrom doubles','team',4,2,2],['quiz','games','Med & pop-culture quiz','team',6,2,3]
-].map(([id, cat, name, type, fee, min, max]) => ({ id, cat, name, type, fee, min, max }));
+/* same events and fees as the website (data.js, plus the organisers' edits). Free cultural acts never reach payments. */
+const EVENTS = ALL_EVENTS.filter(e => e.fee > 0 && e.type !== 'act').map(e => ({ id:e.id, cat:e.cat, name:e.name, type:e.type, fee:e.fee, min:e.min || 1, max:e.max || 1 }));
 const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 const BATCHES = ['MD9','MD10','MD11','MD12','MD13','MD14','MD15','MD16','MD17','MD18','MD19'];
 const FIRST = ['Rahul','Meera','Aman','Divya','Sara','Nihal','Arjun','Sneha','Vikram','Aditya','Kiran','Faiz','Nikhil','Joel','Ishaan','Rohit','Ananya','Priya','Farhan','Lakshmi','Sam','Zaid','Pranav','Ashwin','Nandana','Hari','Gauri','Tanvi','Irfan','Varun','Aisha','Dev','Riya','Abel','Neha','Omar'];

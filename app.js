@@ -11,7 +11,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&
 const nb = s => esc(s).replace(/-/g, '‑');            // keep "Semi-final" on one line
 const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
-const DAY = Object.fromEntries(FEST.days.map(d => [d.id, d]));
+const DAY = new Proxy({}, { get: (_, d) => ({ label: dayLabel(d), short: dayShort(d) }) });   // DAY[date].label: 'Sat 3 Apr' or 'Date to be announced'
 const view = $('#view');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lari = n => `<span class="lari">₾</span>${n}`;
@@ -89,7 +89,7 @@ function standings() {
 }
 
 /* view-local UI state */
-const ui = { evCat:'all', keepCat:false, evQ:'', day:'d1', schedCat:'all', liveSel:'m-fb-sf1', bracket:'football', galCat:'all',
+const ui = { evCat:'all', keepCat:false, evQ:'', schedPast:false, schedCat:'all', liveSel:'', bracket:'', galCat:'all',
   orgTab:'list', listB:'all', listE:'all', listS:'all', listQ:'', repBatch:'MD12', keeper:'m-fb-sf1', focusStatus:false, finishArm:false, tieAsk:false, lbIndex:0 };
 const W = { step:1, ev:null, cat:'all', actType:'', mins:'', size:'1', names:'', needs:'', name:'', batch:'', phone:'', sid:'', team:'', members:[], method:'transfer', proof:null, proofUrl:'', agree:false, result:null, errors:{}, code:'' };
 
@@ -137,7 +137,8 @@ function ensureBracketMatches() {
 }
 ensureBracketMatches();
 { const now = Date.now(); M.forEach(m => m.feed.forEach((f, i) => { if (!f.at) f.at = now - (i + 1) * (m.status === 'done' ? 9 : 3) * 6e4 - (m.status === 'done' ? 40 * 6e4 : 0); })); }
-const byTime = (a, b) => (a.day + a.time).localeCompare(b.day + b.time);
+const whenTxt = x => x.day ? `${dayLabel(x.day)} · ${x.time}` : 'Date to be announced';
+const byTime = (a, b) => whenKey(a).localeCompare(whenKey(b));
 
 /* ---------------- small components ---------------- */
 const photo = (f, label, cls = '', eager = false) =>
@@ -147,8 +148,8 @@ const sh = (title, link) =>
 const batchEl = b => b ? `<span class="batch${b === FEST.host ? ' host' : ''}">${esc(b)}</span>` : `<span class="batch muted">TBD</span>`;
 const catDot = c => `<i class="s-cat c-${c}" aria-hidden="true"></i>`;
 const statusTag = m => m.status === 'live'
-  ? `<span class="tag live"><i class="pulse" aria-hidden="true"></i>Live · <span data-clock="${m.id}">${esc(clk(m.clock))}</span></span>`
-  : m.status === 'done' ? `<span class="tag">Full time</span>` : `<span class="tag">${esc(DAY[m.day].label)} · ${esc(m.time)}</span>`;
+  ? `<span class="tag live"><i class="pulse" aria-hidden="true"></i>Live${m.clock ? ' · ' : ''}<span data-clock="${m.id}">${esc(clk(m.clock))}</span></span>`
+  : m.status === 'done' ? `<span class="tag">Full time</span>` : `<span class="tag">${esc(whenTxt(m))}</span>`;
 const sc = v => v === 0.5 ? '½' : v;
 const clk = c => /^\d+'$/.test(String(c)) ? `${parseInt(c)} min` : String(c || '');
 const scoreHtml = m => m.status === 'upcoming' ? `<span class="vs">${esc(m.time)}</span>` : `${sc(m.sa)}<i>–</i>${sc(m.sb)}`;
@@ -181,8 +182,8 @@ function evCard(e) {
   return `<article class="plate ev">
     <div class="ev-top"><div><div class="ev-cat">${catDot(e.cat)}${esc(CAT[e.cat].name)}</div><h3>${esc(e.name)}</h3></div>
       <div class="fee">${fee(e)}<small>${perLabel(e)}</small></div></div>
-    <dl><dt>When</dt><dd>${esc(DAY[e.day].label)} · ${esc(e.time)}</dd><dt>Where</dt><dd>${esc(e.venue)}</dd><dt>Format</dt><dd>${fmtFormat(e)}</dd><dt>Closes</dt><dd>${esc(e.deadline)}</dd></dl>
-    <p class="ev-meta">${esc(DAY[e.day].label)} · ${esc(e.time)} · ${esc(e.venue)}<br>${fmtFormat(e)} · closes ${esc(e.deadline)}</p>
+    <dl><dt>When</dt><dd>${esc(DAY[e.day].label)}${e.day ? ` · ${esc(e.time)}` : ''}</dd><dt>Where</dt><dd>${esc(e.venue)}</dd><dt>Format</dt><dd>${fmtFormat(e)}</dd><dt>Closes</dt><dd>${esc(e.deadline ? dayLabel(e.deadline) : 'To be announced')}</dd></dl>
+    <p class="ev-meta">${esc(whenTxt(e))} · ${esc(e.venue)}<br>${fmtFormat(e)} · closes ${esc(e.deadline ? dayLabel(e.deadline) : 'date to be announced')}</p>
     <div><div class="bar"><i data-w="${Math.min(100, pct).toFixed(0)}"></i></div>
       <small class="muted">${n} ${unit} entered${e.slots ? ` · ${plural(e.slots, 'slot', 'slots')} per batch` : ` from ${plural(nb2, 'batch', 'batches')}`}</small></div>
     <div class="ev-foot"><button class="linkbtn" type="button" data-act="ev-open" data-id="${e.id}">Rules &amp; details</button>
@@ -300,17 +301,27 @@ const momentsReview = () => {
 /* ---------------- views ---------------- */
 const V = {};
 
+/* what the commentator has set as live right now (Commentary app) */
+function commNow() { try { return (JSON.parse(localStorage.getItem(COMM_KEY)) || {}).now || null; } catch (e) { return null; } }
+function nowCard() {
+  const n = commNow(); if (!n) return '';
+  const name = n.ev === 'general' ? 'Agni 5.0' : (EV[n.ev]?.name || 'Agni 5.0'), last = commLines()[0];
+  return `<a class="plate hot now-card" href="#commentary"><span class="tag live"><i class="pulse" aria-hidden="true"></i>Live now</span>
+    <b class="now-t">${esc(name)}${n.detail ? ` · ${esc(n.detail)}` : ''}</b>
+    ${last && last.t >= n.at ? `<span class="now-l">${esc(last.text)}</span>` : ''}<span class="linkbtn">Follow the commentary ›</span></a>`;
+}
 function homeLiveHtml() {
   const live = M.filter(m => m.status === 'live');
   const next = M.filter(m => m.status === 'upcoming').sort(byTime).slice(0, Math.max(0, 3 - live.length));
   const shown = [...live, ...next];
-  return `${sh(live.length ? 'Live now' : next.length ? 'Up next' : 'Results are in', ['live', 'All live scores'])}
+  const nc = nowCard();
+  return `${nc}${sh(live.length ? 'Live now' : next.length ? 'Up next' : 'Results are in', ['live', 'All live scores'])}
     ${shown.length ? `<div class="livegrid">${shown.map(matchCard).join('')}</div>` : '<p class="empty">No matches on right now. See the <a href="#brackets">brackets</a> and the <a href="#leaderboard">leaderboard</a> for results.</p>'}`;
 }
 const refreshHomeLive = () => { const b = $('#homeLive'); if (current === 'home' && b) b.innerHTML = homeLiveHtml(); };
 V.home = () => {
-  const d1 = schedItems('d1');
-  const todays = [...d1.filter(i => i.status !== 'done'), ...d1.filter(i => i.status === 'done')].slice(0, 6).sort((a, b) => a.time.localeCompare(b.time));
+  const today = todayISO();
+  const coming = schedItems().filter(i => i.day && i.day >= today && i.status !== 'done' && i.note !== 'Cancelled').slice(0, 6);
   return `
   <section class="hero" aria-label="Agni 5.0">
     <div class="hero-bg hero-doodle" aria-hidden="true"></div>
@@ -332,7 +343,7 @@ V.home = () => {
     <div class="stats"><div class="stats-in">
       <div class="stat big"><b data-count="enrolled">${enrolledTotal()}</b><span>people enrolled so far</span><span class="bump" id="bump" aria-hidden="true">+1</span></div>
       <div class="stat"><b>${BATCHES.length}</b><span>batches competing</span></div>
-      <div class="stat"><b>${EVENTS.length}</b><span>events over 3 days</span></div>
+      <div class="stat"><b>${EVENTS.length}</b><span>events</span></div>
       <div class="stat"><b data-count="vols">${volTotal()}</b><span>volunteers signed up</span></div>
     </div></div>
   </section>
@@ -362,15 +373,15 @@ V.home = () => {
       ${sh('Pick your fight', ['events', 'All events'])}
       <div class="cats">${CATS.map(c => {
         const n = EVENTS.filter(e => e.cat === c.id).length;
-        return `<a class="cat" href="#events" data-act="cat-go" data-id="${c.id}">${photo(c.photo, c.name)}<div class="cat-in"><h3>${esc(c.name)}</h3><p>${esc(c.blurb)}</p><span class="cat-n">${n} events</span></div></a>`;
+        return `<a class="cat" href="#events" data-act="cat-go" data-id="${c.id}">${photo(c.photo, c.name)}<div class="cat-in"><h3>${esc(c.name)}</h3><p>${esc(EVENTS.filter(e => e.cat === c.id).map(e => e.name).join(', ') || c.blurb)}</p><span class="cat-n">${n} events</span></div></a>`;
       }).join('')}</div>
     </div>
   </section>
 
   <section class="band crimson">
     <div class="wrap">
-      ${sh('Day 1 on the schedule', ['schedule', 'Full schedule'])}
-      <div class="sched on-red">${todays.map(schedRow).join('')}</div>
+      ${sh('Coming up', ['schedule', 'Full schedule'])}
+      ${coming.length ? `<div class="sched on-red">${coming.map(i => schedRow({ ...i, time: `${dayShort(i.day)} · ${i.time}` })).join('')}</div>` : '<p class="empty">Dates are being fixed. They show here as soon as they’re set.</p>'}
     </div>
   </section>
 
@@ -423,19 +434,22 @@ function catChips(key, cur, src) {
 const pageHead = (title, sub) => `<header class="page-head"><div class="wrap"><h1 tabindex="-1">${title}</h1><p>${sub}</p></div></header>`;
 
 /* schedule */
-function schedItems(day, cat = 'all') {
+function schedItems(cat = 'all') {
+  const withMatches = new Set(M.map(m => m.ev));
   const items = [
-    ...CEREMONIES.map(c => ({ ...c, key:`c:${c.day}:${c.time}:${c.title}` })),
-    ...EVENTS.filter(e => e.format !== 'knockout').map(e => ({ key:`e:${e.id}`, day:e.day, time:e.time, title: e.format === 'judged' ? e.name : `${e.name}, round 1`, venue:e.venue, cat:e.cat, ev:e.id, status: hasResult(e.id) ? 'done' : '' })),
-    ...M.map(m => ({ key:m.id, day:m.day, time:m.time, title:`${EV[m.ev].name} · ${m.round}: ${m.a} vs ${m.b}`, venue:m.venue, cat:EV[m.ev].cat, ev:m.ev, match:m.id, status:m.status })),
-    ...Object.keys(BRACKETS).flatMap(key => resolveBracket(key).rounds.flatMap((r, ri) => r.games.map((g, gi) => g.matchId ? null : ({
-      key:`b:${key}:${ri}:${gi}`, day:r.day, time:r.times[gi], title:`${EV[key].name} · ${SINGULAR[r.name]}${r.games.length > 1 ? ` ${gi + 1}` : ''}: ${g[0] || 'TBD'} vs ${g[1] || 'TBD'}`,
-      venue:EV[key].venue, cat:EV[key].cat, bracket:key, status: g[4] === 'done' ? 'done' : '' })).filter(Boolean)))
+    ...CEREMONIES.map(c => ({ ...c, key:`c:${c.title}` })),
+    ...EVENTS.filter(e => !withMatches.has(e.id)).map(e => ({ key:`e:${e.id}`, day:e.day, time:e.time, title:e.name, venue:e.venue, cat:e.cat, ev:e.id, status: hasResult(e.id) ? 'done' : '' })),
+    ...M.map(m => { const o = m.base || m; return { key:m.id, day:o.day, time:o.time, title:`${EV[m.ev]?.name || m.ev} · ${m.round}: ${m.a} vs ${m.b}`, venue:o.venue, cat:EV[m.ev]?.cat, ev:m.ev, match:m.id, status:m.status }; })
   ];
   const all = [...items, ...C.add.map(a => ({ ...a, key:`a:${a.id}` }))].map(i => {
-    const o = C.sched[i.key]; return o ? { ...i, time:o.time || i.time, venue:o.venue || i.venue, day:o.day || i.day, note:o.note || '', was:o.time && o.time !== i.time ? i.time : '' } : i;
+    const o = C.sched[i.key]; if (!o) return i;
+    const day = o.day !== undefined ? o.day : i.day, time = o.time || i.time;
+    const moved = day !== i.day || time !== i.time;
+    const f = i.day ? { day:i.day, time:i.time } : o.from;   // first planned time, or where it was before it was last moved
+    const was = moved && f && (f.day !== day || f.time !== time) ? (day !== f.day ? `${dayShort(f.day)} ${f.time}` : f.time) : '';
+    return { ...i, day, time, venue:o.venue || i.venue, note:o.note || '', was };
   });
-  return all.filter(i => i.day === day && (cat === 'all' || i.cat === cat)).sort((a, b) => a.time.localeCompare(b.time));
+  return all.filter(i => cat === 'all' || i.cat === cat).sort(byTime);
 }
 function schedRow(i) {
   const st = i.status || '';
@@ -445,22 +459,44 @@ function schedRow(i) {
     : i.ev && st === 'done' ? `<a class="linkbtn" href="#leaderboard">Result</a>`
     : i.ev ? `<button class="linkbtn" type="button" data-act="ev-open" data-id="${i.ev}">Details</button>` : '';
   const tag = (i.note ? `<span class="tag note ${i.note.toLowerCase()}">${esc(i.note)}</span>` : '') + (st === 'live' ? '<span class="tag live"><i class="pulse" aria-hidden="true"></i>Live</span>' : st === 'done' ? '<span class="tag">Finished</span>' : '');
-  return `<div class="s-item ${st}${i.note === 'Cancelled' ? ' cancelled' : ''}"><div class="s-time">${esc(i.time)}${i.was ? `<s>${esc(i.was)}</s>` : ''}</div>
+  return `<div class="s-item ${st}${i.note === 'Cancelled' ? ' cancelled' : ''}"><div class="s-time">${i.day ? esc(i.time) : 'TBA'}${i.was ? `<s>${esc(i.was)}</s>` : ''}</div>
     <div><div class="s-title">${catDot(i.cat)}${nb(i.title)}</div><div class="s-where">${esc(i.venue)}</div></div>
     <div class="s-act">${tag}${act}</div></div>`;
 }
 V.schedule = () => `
-  ${pageHead('Schedule', 'Every event, match and ceremony across the three days. Times update here if anything moves.')}
+  ${pageHead('Schedule', 'Every event, match and ceremony, week by week. If anything moves, the new time shows here with the old one crossed out.')}
   <section class="band">
     <div class="wrap">
-      <div class="daytabs" role="group" aria-label="Day">${FEST.days.map(d => `<button class="day" type="button" data-act="day" data-v="${d.id}" aria-pressed="${ui.day === d.id}"><b>${esc(d.short)}</b><small>${esc(d.label)}</small></button>`).join('')}</div>
-      <div class="filters"><div class="chips" id="schedChips" role="group" aria-label="Category">${catChips('schedCat', ui.schedCat, schedItems(ui.day))}</div></div>
-      <div class="sched" id="schedList">${schedList()}</div>
+      <div class="filters"><div class="chips" id="schedChips" role="group" aria-label="Category">${catChips('schedCat', ui.schedCat, schedItems())}</div></div>
+      <div id="schedList">${schedList()}</div>
     </div>
   </section>`;
+/* week by week: earlier weeks folded away, then this week, next week, later weeks, then anything without a date */
+function schedWeeks(list) {
+  const thisW = weekOf(todayISO()), groups = new Map(), tba = [];
+  list.forEach(i => { if (!i.day) { tba.push(i); return; } const w = weekOf(i.day); if (!groups.has(w)) groups.set(w, []); groups.get(w).push(i); });
+  return { weeks: [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])), tba, thisW };
+}
+function weekHtml(items) {
+  const today = todayISO();
+  let out = '', last = '';
+  items.forEach(i => {
+    if (i.day !== last) { last = i.day; out += `<h4 class="s-day${i.day === today ? ' today' : ''}">${i.day === today ? 'Today · ' : ''}${esc(dayLabel(i.day))}</h4>`; }
+    out += schedRow(i);
+  });
+  return `<div class="sched">${out}</div>`;
+}
 function schedList() {
-  const list = schedItems(ui.day, ui.schedCat);
-  return list.length ? list.map(schedRow).join('') : '<p class="empty">Nothing in this category on this day.</p>';
+  const list = schedItems(ui.schedCat);
+  if (!list.length) return '<p class="empty">Nothing in this category yet.</p>';
+  const { weeks, tba, thisW } = schedWeeks(list);
+  const past = weeks.filter(([w]) => w < thisW), rest = weeks.filter(([w]) => w >= thisW);
+  return `${past.length ? (ui.schedPast
+      ? past.map(([w, items]) => `<section class="s-week past"><h3>${esc(weekLabel(w))}</h3>${weekHtml(items)}</section>`).join('') + '<button class="btn ghost btn-sm plain" type="button" data-act="sched-past"><span>Hide earlier weeks</span></button>'
+      : `<button class="btn ghost btn-sm plain" type="button" data-act="sched-past"><span>Show earlier weeks (${past.length})</span></button>`) : ''}
+    ${rest.map(([w, items]) => `<section class="s-week"><h3>${esc(weekLabel(w))}</h3>${weekHtml(items)}</section>`).join('')}
+    ${!rest.length && !tba.length ? '<p class="empty">Nothing coming up yet. New dates show here as soon as they’re set.</p>' : ''}
+    ${tba.length ? `<section class="s-week"><h3>Date to be announced</h3><div class="sched">${tba.map(schedRow).join('')}</div></section>` : ''}`;
 }
 
 /* live */
@@ -501,7 +537,7 @@ function liveSide() {
     return `<div><h3 class="side-h">${st === 'live' ? 'Live now' : st === 'upcoming' ? 'Up next' : 'Finished'}</h3>
       <div class="side-list">${list.map(m => `<button class="mini" type="button" data-act="live-pick" data-id="${m.id}" aria-pressed="${m.id === ui.liveSel}">
         <span class="mn">${esc(m.a)} <span class="vs-s">vs</span> ${esc(m.b)}</span><span class="ms" data-score="${m.id}">${scoreHtml(m)}</span>
-        <small>${esc(EV[m.ev].name)} · ${nb(m.round)}${m.status === 'live' ? ` · <span data-clock="${m.id}">${esc(clk(m.clock))}</span>` : m.status === 'upcoming' ? ` · ${esc(DAY[m.day].short)} ${esc(m.time)}` : ''}</small></button>`).join('')}</div>
+        <small>${esc(EV[m.ev].name)} · ${nb(m.round)}${m.status === 'live' ? `${m.clock ? ' · ' : ''}<span data-clock="${m.id}">${esc(clk(m.clock))}</span>` : m.status === 'upcoming' ? ` · ${esc(DAY[m.day].short)} ${esc(m.time)}` : ''}</small></button>`).join('')}</div>
       ${more ? `<p class="muted" style="font-size:14px;margin:8px 0 0">+${more} more on the <a href="#schedule">schedule</a></p>` : ''}</div>`;
   }).join('');
 }
@@ -512,7 +548,7 @@ function liveMain() {
   return `<div class="plate${m.status === 'live' ? ' hot' : ''}">
     <div class="m-top"><span class="m-ev">${catDot(e.cat)}${esc(e.name)} · ${nb(m.round)}</span>${statusTag(m)}</div>
     <div class="big-board"><div>${batchEl(m.a)}</div><div class="m-score" data-score="${m.id}">${scoreHtml(m)}</div><div>${batchEl(m.b)}</div></div>
-    <p class="muted" style="text-align:center;font-size:14.5px;margin-top:-6px">${esc(m.venue)} · ${esc(DAY[m.day].label)}, ${esc(m.time)}</p>
+    <p class="muted" style="text-align:center;font-size:14.5px;margin-top:-6px">${esc(m.venue)} · ${esc(whenTxt(m))}</p>
     <div class="upd-h"><h3 class="side-h" style="margin:0">Updates from the field</h3><button class="linkbtn" type="button" data-act="chat-full" data-id="${m.id}">Full screen ⤢</button></div>
     <ul class="feed chat" id="feed-${m.id}">${feedItems(m)}</ul>
   </div>`;
@@ -543,7 +579,7 @@ function bracketHtml(key) {
   </div></div>`;
 }
 /* matchups published from the Match Desk (desk.html). Same browser storage in the prototype; Supabase on the real site. */
-function published() { try { const s = JSON.parse(localStorage.getItem('agni5-match-v1')); return (s && s.published) || {}; } catch (e) { return {}; } }
+const published = () => publishedDraws();   // Match Desk draws, with the Control room's scores and winners on top
 const bracketKeys = () => { const P = published(); return [...Object.keys(P), ...Object.keys(BRACKETS).filter(k => !P[k])]; };
 const bracketName = k => (published()[k]?.fmt === 'stage' ? 'Cultural line-up' : published()[k]?.name) || BRACKETS[k]?.name || k;
 const boxHtml = k => { const P = published()[k]; return P ? pubHtml(P) : bracketHtml(k); };
@@ -583,8 +619,8 @@ V.brackets = () => {
     <div class="wrap">
       <p class="capnote" style="max-width:820px;margin-bottom:22px"><b>Heads up:</b> if a team doesn’t show up for its match, it loses by walkover, and the organisers may change matchups. Check this page again before you play.</p>
       <div class="chips" role="group" aria-label="Competition" style="margin-bottom:26px">${keys.map(k => `<button class="chip" type="button" data-act="bracket" data-v="${k}" aria-pressed="${ui.bracket === k}">${esc(bracketName(k))}</button>`).join('')}</div>
-      <div id="bracketBox">${boxHtml(ui.bracket)}</div>
-      <p class="muted swipe-hint">Swipe sideways to see the later rounds.</p>
+      ${keys.length ? `<div id="bracketBox">${boxHtml(ui.bracket)}</div>
+      <p class="muted swipe-hint">Swipe sideways to see the later rounds.</p>` : '<p class="empty">No draws yet. Matchups go up here once the organisers make the draw.</p>'}
       <p class="muted" style="font-size:15px;margin-top:18px">Judged events (singing, dance, quiz…) show their running order here once it’s published. Results go to the <a href="#leaderboard">leaderboard</a>.</p>
     </div>
   </section>`;
@@ -731,7 +767,7 @@ function wizPay() {
     <div class="plate"><dl class="sum">
       <div><dt>Act</dt><dd>${esc(W.team)}</dd></div><div><dt>Kind</dt><dd>${esc(W.actType)}</dd></div><div><dt>Time on stage</dt><dd>${esc(W.mins)} min</dd></div>
       <div><dt>On stage</dt><dd>${esc(W.size)} ${+W.size === 1 ? 'person' : 'people'}</dd></div>${W.names.trim() ? `<div><dt>Performers</dt><dd>${esc(W.names.trim().split(/\n|,/).map(x => x.trim()).filter(Boolean).join(', '))}</dd></div>` : ''}
-      <div><dt>Contact</dt><dd>${esc(W.name)} · ${esc(W.batch)}</dd></div><div><dt>Show</dt><dd>${esc(DAY[e.day].label)} · from ${esc(e.time)} · ${esc(e.venue)}</dd></div>
+      <div><dt>Contact</dt><dd>${esc(W.name)} · ${esc(W.batch)}</dd></div><div><dt>Show</dt><dd>${esc(e.day ? `${dayLabel(e.day)} · from ${e.time}` : 'Date to be announced')} · ${esc(e.venue)}</dd></div>
       <div><dt>Your code</dt><dd class="code">${esc(code)}</dd></div></dl></div>
     <ol class="how" style="margin-top:22px">
       <li><b>Confirm below</b>Your act goes to your batch rep for approval.</li>
@@ -748,7 +784,7 @@ function wizPay() {
         <div><dt>${team ? 'Team' : 'Name'}</dt><dd>${esc(team ? `${W.team} (${1 + W.members.length} players)` : W.name)}</dd></div>
         ${team ? `<div><dt>Players</dt><dd>${esc([W.name, ...W.members.map(m => m.name)].join(', '))}</dd></div>` : ''}
         <div><dt>Batch</dt><dd>${esc(W.batch)}</dd></div>
-        <div><dt>When</dt><dd>${esc(DAY[e.day].label)} · ${esc(e.time)} · ${esc(e.venue)}</dd></div>
+        <div><dt>When</dt><dd>${esc(whenTxt(e))} · ${esc(e.venue)}</dd></div>
         <div><dt>Your code</dt><dd class="code">${esc(code)}</dd></div>
       </dl>
       <div class="total"><span class="muted">Entry fee, ${perLabel(e)}</span><b>${fee(e)}</b></div>
@@ -885,9 +921,9 @@ function volForm() {
     <fieldset class="field fs" id="v-roles"><legend class="lbl">What would you like to do? Pick any</legend>
       <div class="opt-grid">${VOLUNTEER_ROLES.map(r => `<label class="opt"><input type="checkbox" name="role" value="${r.id}"><span><b>${esc(r.name)}</b><small>${esc(r.d)}</small></span></label>`).join('')}</div>
       <span class="err">Pick at least one role.</span></fieldset>
-    <fieldset class="field fs" id="v-days"><legend class="lbl">Which days can you help?</legend>
-      <div class="opt-grid">${FEST.days.map(d => `<label class="opt"><input type="checkbox" name="day" value="${d.id}"><span><b>${esc(d.short)}</b><small>${esc(d.label)}</small></span></label>`).join('')}</div>
-      <span class="err">Pick at least one day.</span></fieldset>
+    <fieldset class="field fs" id="v-days"><legend class="lbl">When can you usually help?</legend>
+      <div class="opt-grid">${[['weekdays', 'Weekdays', 'Mon to Fri'], ['weekends', 'Weekends', 'Sat and Sun'], ['evenings', 'Evenings', 'After classes']].map(([v, b, t]) => `<label class="opt"><input type="checkbox" name="day" value="${v}"><span><b>${b}</b><small>${t}</small></span></label>`).join('')}</div>
+      <span class="err">Pick at least one.</span></fieldset>
     <div class="field"><label for="v-note">Anything we should know? (optional)</label><textarea id="v-note" name="note" placeholder="Skills, languages, times you’re busy…"></textarea></div>
     <button class="btn" type="submit"><span>Sign me up</span></button>
   </form>`;
@@ -895,7 +931,7 @@ function volForm() {
 function volThanks() {
   return `<div class="plate hot"><h2 tabindex="-1" style="font-size:clamp(30px,4vw,40px);margin-bottom:10px">You’re on the crew, ${esc(volDone.name.split(' ')[0])}</h2>
     <p class="muted">The organisers will add you to the volunteer group and send your shift before the fest.</p>
-    <dl class="sum" style="margin:16px 0 22px"><div><dt>Batch</dt><dd>${esc(volDone.batch)}</dd></div><div><dt>Roles</dt><dd>${esc(volDone.roles.join(', '))}</dd></div><div><dt>Days</dt><dd>${esc(volDone.days.join(', '))}</dd></div></dl>
+    <dl class="sum" style="margin:16px 0 22px"><div><dt>Batch</dt><dd>${esc(volDone.batch)}</dd></div><div><dt>Roles</dt><dd>${esc(volDone.roles.join(', '))}</dd></div><div><dt>Free</dt><dd>${esc(volDone.days.join(', '))}</dd></div></dl>
     <button class="btn ghost plain" type="button" data-act="vol-again"><span>Sign up someone else</span></button></div>`;
 }
 
@@ -1063,7 +1099,7 @@ function renderTicker() {
   const L = commLines(), l = L[0];
   if (!l || tickHidden || current === 'commentary') { box.hidden = true; document.body.classList.remove('has-ticker'); tickTop = null; return; }
   box.hidden = false; document.body.classList.add('has-ticker');
-  const meta = l.ev === 'general' && !l.match ? 'Agni 5.0' : `${esc(COMM_EV[l.ev] || l.ev)}${l.match ? ` · ${esc(l.match)}` : ''}`;
+  const meta = l.ev === 'general' && !l.match ? 'Agni 5.0' : `${esc(COMM_EV[l.ev] || EV[l.ev]?.name || l.ev)}${l.match ? ` · ${esc(l.match)}` : ''}`;
   if (!box.firstElementChild) {
     box.innerHTML = `<a class="tk-float" href="#commentary" aria-live="polite"></a>
       <div class="tk-bar">
@@ -1100,9 +1136,9 @@ function renderComm(force) {
   commSig = sig2;
   const evs = [...new Set(L.map(l => l.ev))];
   $('#commChips').hidden = evs.length < 2;
-  $('#commChips').innerHTML = [['all', 'All'], ...evs.map(k => [k, COMM_EV[k] || k])].map(([k, n]) => `<button class="chip" type="button" data-act="comm-ev" data-v="${esc(k)}" aria-pressed="${commEv === k}">${esc(n)}<span class="n">${k === 'all' ? L.length : L.filter(l => l.ev === k).length}</span></button>`).join('');
+  $('#commChips').innerHTML = [['all', 'All'], ...evs.map(k => [k, COMM_EV[k] || EV[k]?.name || k])].map(([k, n]) => `<button class="chip" type="button" data-act="comm-ev" data-v="${esc(k)}" aria-pressed="${commEv === k}">${esc(n)}<span class="n">${k === 'all' ? L.length : L.filter(l => l.ev === k).length}</span></button>`).join('');
   const shown = L.filter(l => commEv === 'all' || l.ev === commEv);
-  list.innerHTML = shown.length ? shown.map(l => `<li class="${l.key ? 'key' : ''}"><div class="c-meta">${l.ev !== 'general' ? `<span class="tag">${esc(COMM_EV[l.ev] || l.ev)}</span>` : ''}${l.match ? `<span>${esc(l.match)}</span>` : ''}<time data-t="${l.t}">${commAgo(l.t)}</time></div><p>${esc(l.text)}</p></li>`).join('')
+  list.innerHTML = shown.length ? shown.map(l => `<li class="${l.key ? 'key' : ''}"><div class="c-meta">${l.ev !== 'general' ? `<span class="tag">${esc(COMM_EV[l.ev] || EV[l.ev]?.name || l.ev)}</span>` : ''}${l.match ? `<span>${esc(l.match)}</span>` : ''}<time data-t="${l.t}">${commAgo(l.t)}</time></div><p>${esc(l.text)}</p></li>`).join('')
     : '<li class="empty">No updates for this event yet.</li>';
 }
 setInterval(() => { renderTicker(); if (current === 'commentary') renderComm(); }, 3000);
@@ -1119,7 +1155,7 @@ function bgTop() {
   document.documentElement.style.setProperty('--bg-top', y + 'px');
 }
 addEventListener('resize', bgTop); addEventListener('load', bgTop); setTimeout(bgTop, 0);
-addEventListener('storage', ev => { if (ev.key === COMM_KEY) { renderTicker(); if (current === 'commentary') renderComm(true); } });
+addEventListener('storage', ev => { if (ev.key === COMM_KEY) { renderTicker(); refreshHomeLive(); if (current === 'commentary') renderComm(true); } });
 
 /* ---------------- router ---------------- */
 let current = '', first = true;
@@ -1162,12 +1198,7 @@ const A = {
     if (k === 'wizCat') { W.cat = v; wizRender('none'); $(`.chip[data-k="wizCat"][data-v="${v}"]`)?.focus(); return; }
     $$(`.chip[data-k="${k}"]`).forEach(c => c.setAttribute('aria-pressed', c.dataset.v === v));
   },
-  day: el => {
-    ui.day = el.dataset.v; ui.schedCat = 'all';
-    $$('.day').forEach(d => d.setAttribute('aria-pressed', d.dataset.v === ui.day));
-    $('#schedChips').innerHTML = catChips('schedCat', 'all', schedItems(ui.day));
-    $('#schedList').innerHTML = schedList();
-  },
+  'sched-past': () => { ui.schedPast = !ui.schedPast; $('#schedList').innerHTML = schedList(); },
   'ev-open': el => openEvent(el.dataset.id),
   'enroll-ev': el => { closeModal(); wizReset(el.dataset.id); if (current === 'enroll') wizRender(); else location.hash = 'enroll'; },
   'live-open': (el, ev) => {
@@ -1345,7 +1376,7 @@ document.addEventListener('submit', ev => {
     if (!fd.getAll('role').length) bad.push('v-roles');
     if (!fd.getAll('day').length) bad.push('v-days');
     if (markBad(f, bad)) return;
-    volDone = { name: fd.get('name').trim(), batch: fd.get('batch'), roles: fd.getAll('role').map(r => VOLUNTEER_ROLES.find(x => x.id === r).name), days: fd.getAll('day').map(d => DAY[d].short) };
+    volDone = { name: fd.get('name').trim(), batch: fd.get('batch'), roles: fd.getAll('role').map(r => VOLUNTEER_ROLES.find(x => x.id === r).name), days: fd.getAll('day').map(d => ({ weekdays:'Weekdays', weekends:'Weekends', evenings:'Evenings' }[d] || d)) };
     S.extraVols += 1; save();
     $('#volBox').innerHTML = volThanks(); $('#volBox h2').focus({ preventScroll:true }); $('#volBox').scrollIntoView({ block:'start', behavior: reduced ? 'auto' : 'smooth' });
     toast('Thanks for volunteering!');
@@ -1394,7 +1425,7 @@ function openEvent(id) {
   const e = EV[id], inB = batchesIn(e);
   openModal(`<div class="ev-cat">${catDot(e.cat)}${esc(CAT[e.cat].name)} · ${fmtFormat(e)}</div>
     <h2 id="modalTitle" class="ev-title">${esc(e.name)}</h2>
-    <div class="sum" style="margin-bottom:18px"><div><dt>Entry fee</dt><dd class="fee-dd">${fee(e)} ${perLabel(e)}</dd></div><div><dt>${e.format === 'knockout' ? 'First round' : 'Starts'}</dt><dd>${esc(DAY[e.day].label)} · ${esc(e.time)}</dd></div><div><dt>Venue</dt><dd>${esc(e.venue)}</dd></div><div><dt>Entries per batch</dt><dd>${e.slots ? e.slots : 'No limit'}</dd></div><div><dt>Enrollment closes</dt><dd>${esc(e.deadline)}</dd></div></div>
+    <div class="sum" style="margin-bottom:18px"><div><dt>Entry fee</dt><dd class="fee-dd">${fee(e)} ${perLabel(e)}</dd></div><div><dt>${e.format === 'knockout' ? 'First round' : 'Starts'}</dt><dd>${esc(whenTxt(e))}</dd></div><div><dt>Venue</dt><dd>${esc(e.venue)}</dd></div><div><dt>Entries per batch</dt><dd>${e.slots ? e.slots : 'No limit'}</dd></div><div><dt>Enrollment closes</dt><dd>${esc(e.deadline)}</dd></div></div>
     <h3 style="margin-bottom:8px">Rules</h3><ul class="rules">${e.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
     <h3 style="margin-bottom:10px">Batches entered so far <span class="muted" style="font-weight:500">· ${inB.length} of ${BATCHES.length}</span></h3><div class="chips" style="margin-bottom:22px">${inB.map(b => `<span class="tag bt">${b}</span>`).join('') || '<span class="muted">None yet</span>'}</div>
     <div class="btn-row"><button class="btn" type="button" data-act="enroll-ev" data-id="${e.id}"><span>Enroll now</span></button><a class="linkbtn" href="#support" data-act="ask-ev" data-id="${e.id}">Ask a question about this event</a></div>`);
@@ -1486,7 +1517,7 @@ function refreshAll(m) {
     const side = $('#liveSide'); if (side && side.dataset.sig !== sig()) { side.innerHTML = liveSide(); side.dataset.sig = sig(); }
   }
   if (current === 'brackets' && m.ev === ui.bracket && !published()[m.ev]) $('#bracketBox').innerHTML = bracketHtml(ui.bracket);
-  if (current === 'schedule' && m.day === ui.day) $('#schedList').innerHTML = schedList();
+  if (current === 'schedule') $('#schedList').innerHTML = schedList();
 }
 function refreshBoards() {
   const h = $('#homeLb .lb'); if (h) { h.outerHTML = lbRows(); applyWidths($('#homeLb')); }
@@ -1506,12 +1537,18 @@ function applyCtrl() {
   C.extra.forEach(x => { if (!M.some(m => m.id === x.id)) M.push({ sa:0, sb:0, status:'upcoming', clock:'', feed:[], ...x }); });
   Object.entries(C.m).forEach(([id, o]) => { const m = M.find(x => x.id === id); if (m) Object.assign(m, o, { feed: o.feed || m.feed }); });
   ensureBracketMatches();
+  /* new dates and times from the Control room's schedule tab */
+  M.forEach(m => {
+    if (!m.base) m.base = { day:m.day, time:m.time, venue:m.venue };
+    const o = C.sched[m.id];
+    Object.assign(m, o ? { day: o.day !== undefined ? o.day : m.base.day, time: o.time || m.base.time, venue: o.venue || m.base.venue } : m.base);
+  });
 }
 function snapshot() {
   try {
     localStorage.setItem(SNAPKEY, JSON.stringify({ t:Date.now(),
       matches: M.map(m => ({ id:m.id, ev:m.ev, round:m.round, a:m.a, b:m.b, sa:m.sa, sb:m.sb, status:m.status, clock:m.clock, day:m.day, time:m.time, venue:m.venue, feed:(m.feed || []).slice(0, 12) })),
-      sched: FEST.days.flatMap(d => schedItems(d.id).map(i => ({ key:i.key, day:i.day, time:i.time, title:i.title, venue:i.venue, cat:i.cat, note:i.note || '', was:i.was || '' }))),
+      sched: schedItems().map(i => ({ key:i.key, day:i.day, time:i.time, title:i.title, venue:i.venue, cat:i.cat, note:i.note || '', was:i.was || '' })),
       table: standings().map(r => ({ b:r.b, pts:r.pts, g:r.g, s:r.s, b3:r.b3, ev:r.ev, adj:r.adj })) }));
   } catch (e) { /* ignore */ }
 }
@@ -1521,7 +1558,9 @@ function rerenderFromCtrl() {
   if (['live', 'schedule', 'brackets'].includes(current)) { view.innerHTML = V[current](); applyWidths(view); scrollTo(0, sy); }
 }
 applyCtrl();
-addEventListener('storage', ev => { if (ev.key === CKEY) { readCtrl(); applyCtrl(); rerenderFromCtrl(); snapshot(); } });
+const evSig = () => JSON.stringify(C.events || {});
+let evSeen = evSig();
+addEventListener('storage', ev => { if (ev.key === CKEY) { readCtrl(); if (evSig() !== evSeen) { location.reload(); return; } applyCtrl(); rerenderFromCtrl(); snapshot(); } });
 setInterval(() => { if (!document.hidden) snapshot(); }, 4000);
 setTimeout(snapshot, 500);
 
@@ -1534,12 +1573,12 @@ setTimeout(snapshot, 500);
   }); }
 
 /* countdown, with states for during and after the fest */
-const tStart = new Date(FEST.start).getTime(), tEnd = new Date(FEST.end).getTime();
+const tStart = new Date(FEST.start).getTime(), tEnd = FEST.end ? new Date(FEST.end).getTime() : Infinity;
 function tickCount() {
   const box = $('#countBox'); if (!box) return;
   const now = Date.now();
   if (now >= tEnd) { box.innerHTML = '<p class="count-state">Agni 5.0 is over. See you at Agni 6.0</p>'; return; }
-  if (now >= tStart) { const d = Math.min(3, Math.floor((now - tStart) / 864e5) + 1); box.innerHTML = `<p class="count-state">Day ${d} is on now</p>`; return; }
+  if (now >= tStart) { box.innerHTML = '<p class="count-state">Agni 5.0 is on</p>'; return; }
   const d = tStart - now;
   const parts = { d: Math.floor(d / 864e5), h: Math.floor(d / 36e5) % 24, m: Math.floor(d / 6e4) % 60, s: Math.floor(d / 1e3) % 60 };
   Object.entries(parts).forEach(([k, v]) => { const el = $(`[data-c="${k}"]`, box); if (el) el.textContent = String(v).padStart(2, '0'); });
