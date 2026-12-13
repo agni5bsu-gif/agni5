@@ -1631,6 +1631,8 @@ function applyCtrl() {
 }
 /* what the website shows right now, for the Control room's leaderboard. Written only when it changes,
    so visitors' phones don't send the same thing to the database every few seconds */
+const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 function snapshot() {
   try {
     const body = JSON.stringify({
@@ -1638,7 +1640,7 @@ function snapshot() {
       sched: schedItems().map(i => ({ key:i.key, day:i.day, time:i.time, title:i.title, venue:i.venue, cat:i.cat, note:i.note || '', was:i.was || '' })),
       table: standings().map(r => ({ b:r.b, pts:r.pts, g:r.g, s:r.s, b3:r.b3, ev:r.ev, adj:r.adj })) });
     let old = null; try { old = JSON.parse(localStorage.getItem(SNAPKEY)); } catch (e) { /* ignore */ }
-    if (old) { delete old.t; if (JSON.stringify(old) === body) return; }
+    if (old) { delete old.t; if (canon(old) === canon(JSON.parse(body))) return; }   // the database reorders keys, so compare content
     localStorage.setItem(SNAPKEY, JSON.stringify({ t:Date.now(), ...JSON.parse(body) }));
   } catch (e) { /* ignore */ }
 }
