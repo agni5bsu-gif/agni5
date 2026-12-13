@@ -1081,3 +1081,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;   
   .cat .ph img[src*="cat-sports"]{object-position:50% 47%}
   .cat .ph img[src*="cat-games"]{object-position:50% 54%}
 }
+
+/* gallery albums */
+.albums{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.album-tab{font:800 clamp(18px,2.4vw,22px)/1 var(--f-num);letter-spacing:.02em;color:var(--ash);background:none;border:0;border-bottom:3px solid transparent;padding:10px 4px 12px;margin-right:14px;cursor:pointer}
+.album-tab .n{font-size:.7em;margin-left:7px;color:var(--dim)}
+.album-tab[aria-selected="true"]{color:var(--bone);border-bottom-color:var(--gold)}
+.album-tab:hover{color:var(--bone)}
+.mo-add{margin-bottom:8px}
+.mo-add input[type=file]{width:100%}
