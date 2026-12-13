@@ -220,11 +220,14 @@ const TILES = 6;
 function tileSets() {
   const idx = test => GALLERY.map((g, i) => test(g) ? i : -1).filter(i => i >= 0);
   const known = ['class', ...CATS.map(c => c.id)];
-  /* the category with the most photos gets the big tile; the class photos go in the tall strip at the bottom */
-  const cats = CATS.map(c => idx(g => g.cat === c.id)).sort((x, y) => y.length - x.length);
-  return [...cats, idx(g => !known.includes(g.cat)), idx(g => g.cat === 'class')];
+  /* order of the tiles: small games in the big top tile, then sports, cultural, esports; the class photos get their own frame below */
+  const ORDER = ['games', 'sports', 'cultural', 'esports'];
+  const cats = [...ORDER, ...CATS.map(c => c.id).filter(id => !ORDER.includes(id))].map(id => idx(g => g.cat === id));
+  return [...cats, idx(g => !known.includes(g.cat))];
 }
-const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" data-g="${set[0]}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
+const classSet = () => GALLERY.map((g, i) => g.cat === 'class' ? i : -1).filter(i => i >= 0);
+const tileHtml = (set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" data-g="${set[0]}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`;
+const momentTiles = () => tileSets().filter(set => set.length).map(tileHtml).join('');
 /* crop each tile around its photo's focus point (fx, fy in data.js), whatever the tile's shape */
 const NAT = {};   // photo -> its natural size, learned when it first loads
 function focusImg(img) {
