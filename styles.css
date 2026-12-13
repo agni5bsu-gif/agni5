@@ -1101,3 +1101,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;   
 @media (max-width:760px){
   .mtiles[data-n="3"] .mtile:last-child,.mtiles[data-n="5"] .mtile:last-child{grid-column:auto}
 }
+
+/* the class photos' strip at the bottom: full width and tall enough that everyone, even the back row, is in view */
+@media (min-width:761px){ .mtiles[data-class] .mtile:last-child{grid-column:1 / -1;grid-row:span 3} }
+@media (max-width:760px){ .mtiles[data-class] .mtile:last-child{grid-column:1 / -1;grid-row:span 2} }

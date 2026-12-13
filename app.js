@@ -216,11 +216,13 @@ function syncGallery() {
 syncGallery();
 const gsrc = g => g.src || `photos/${g.f}.jpg`;
 const TILES = 6;
-/* home photo grid: the big tile rotates the class photos, then one tile per event type, each rotating its own photos */
+/* home photo grid: one tile per event type, each rotating its own photos, and the class photos at the bottom */
 function tileSets() {
   const idx = test => GALLERY.map((g, i) => test(g) ? i : -1).filter(i => i >= 0);
   const known = ['class', ...CATS.map(c => c.id)];
-  return [idx(g => g.cat === 'class'), ...CATS.map(c => idx(g => g.cat === c.id)), idx(g => !known.includes(g.cat))];
+  /* the category with the most photos gets the big tile; the class photos go in the tall strip at the bottom */
+  const cats = CATS.map(c => idx(g => g.cat === c.id)).sort((x, y) => y.length - x.length);
+  return [...cats, idx(g => !known.includes(g.cat)), idx(g => g.cat === 'class')];
 }
 const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" data-g="${set[0]}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
 /* crop each tile around its photo's focus point (fx, fy in data.js), whatever the tile's shape */
@@ -414,7 +416,7 @@ V.home = () => {
   <section class="band soot">
     <div class="wrap">
       ${sh('Agni moments', ['gallery', 'Open the gallery'])}
-      ${GALLERY.length ? `<div class="mtiles" data-n="${tileSets().filter(t => t.length).length}">${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
+      ${GALLERY.length ? `<div class="mtiles" data-n="${tileSets().filter(t => t.length).length}"${GALLERY.some(g => g.cat === 'class') ? ' data-class="1"' : ''}>${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
       <div class="send-row"><button class="btn ghost plain" type="button" data-act="moment-send"><span>Send us your photos</span></button><span class="muted">Took photos at Agni? Send them in. Moderators check each one first.</span></div>
     </div>
   </section>

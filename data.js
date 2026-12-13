@@ -116,10 +116,10 @@ const GALLERY = [
   { f:'past/class-1', fx:0.5, fy:0.55, c:'The Agni family', cat:'class', album:'past' },
   { f:'past/class-2', fx:0.5, fy:0.55, c:'The Agni family', cat:'class', album:'past' },
   /* past highlights, by event type */
-  { f:'past/night-crowd', fx:0.5, fy:0.57, c:'Cheering from the stands', cat:'cultural', album:'past' },
+  { f:'past/night-crowd', fx:0.5, fy:0.55, c:'Cheering from the stands', cat:'cultural', album:'past' },
   { f:'past/sports-trophy-sand', fx:0.5, fy:0.38, c:'Champions on the sand', cat:'sports', album:'past' },
   { f:'past/football-champions', fx:0.5, fy:0.45, c:'Football champions', cat:'sports', album:'past' },
-  { f:'past/trophies-boulevard', fx:0.5, fy:0.6, c:'The trophies on Batumi Boulevard', cat:'sports', album:'past' },
+  { f:'past/trophies-boulevard', fx:0.5, fy:0.52, c:'The trophies on Batumi Boulevard', cat:'sports', album:'past' },
   { f:'past/chess-winners', fx:0.45, fy:0.25, c:'Chess winners', cat:'games', album:'past' },
   { f:'past/bowling-team', fx:0.5, fy:0.48, c:'Bowling night', cat:'games', album:'past' }
 ];
