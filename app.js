@@ -416,7 +416,7 @@ V.home = () => {
   <section class="band soot">
     <div class="wrap">
       ${sh('Agni moments', ['gallery', 'Open the gallery'])}
-      ${GALLERY.length ? `<div class="mtiles" data-n="${tileSets().filter(t => t.length).length}"${GALLERY.some(g => g.cat === 'class') ? ' data-class="1"' : ''}>${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
+      ${GALLERY.length ? `<div class="mtiles" data-n="${tileSets().filter(t => t.length).length}">${momentTiles()}</div>${classSet().length ? `<div class="mclass">${tileHtml(classSet(), 0)}</div>` : ''}` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
       <div class="send-row"><button class="btn ghost plain" type="button" data-act="moment-send"><span>Send us your photos</span></button><span class="muted">Took photos at Agni? Send them in. Moderators check each one first.</span></div>
     </div>
   </section>

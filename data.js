@@ -113,8 +113,8 @@ const VOLUNTEER_ROLES = [
 const GALLERY = [
   /* fx, fy = the photo's focus point (0–1 across, 0–1 down): faces and trophies. Every tile crops around it.
      class photos: these two take turns in the big tile on the home page */
-  { f:'past/class-1', fx:0.5, fy:0.55, c:'The Agni family', cat:'class', album:'past' },
-  { f:'past/class-2', fx:0.5, fy:0.55, c:'The Agni family', cat:'class', album:'past' },
+  { f:'past/class-1', fx:0.5, fy:0.585, c:'The Agni family', cat:'class', album:'past' },
+  { f:'past/class-2', fx:0.5, fy:0.535, c:'The Agni family', cat:'class', album:'past' },
   /* past highlights, by event type */
   { f:'past/night-crowd', fx:0.5, fy:0.55, c:'Cheering from the stands', cat:'cultural', album:'past' },
   { f:'past/sports-trophy-sand', fx:0.5, fy:0.38, c:'Champions on the sand', cat:'sports', album:'past' },
