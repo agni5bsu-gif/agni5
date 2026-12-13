@@ -1,22 +1,23 @@
 /* Staff access for Agni 5.0.
    Everyone uses the same hidden door (tap the footer line five times), then types the password for their job.
-   Each password opens only its own part; the master password opens everything.
+   Each password opens only its own part; the master password opens everything, and is the only way into Moderator tools.
+   Capitals, spaces and dashes don't matter: "agni pay", "Agni-Pay" and "AGNIPAY" are the same.
    Only fingerprints (SHA-256) of the passwords are kept here, never the passwords themselves.
    Once a phone has a password, it stays unlocked until someone taps "Lock this phone".
    Real protection comes later from the shared database, which will check a key on every change. */
 (() => {
   const ROLES = {
     master:  { name:'Everything',       h:'cc2c6dc9c62c940998ba359dee68732eebe3c589ac6635edcd32e3fc171638f2' },
-    mod:     { name:'Moderator tools',  h:'4b265fd857063ca4f47654c903d3fd5458cd24df3c5406cc81a166ee680b4832' },
-    pay:     { name:'Payments',         h:'60b3165fbf086d438914c82e7aa6e467d93800acca67fbe323830c3b5124a62a' },
-    desk:    { name:'Match Desk',       h:'f8a0b568c1c4d17573b9223bdb6e2150430e0b5751aaaf798f42571d8666e300' },
-    control: { name:'Control room',     h:'3396fb40e323ec45b2dd0a6c77e97ebb7b8e2776b4b049094700cc952c0a1bcb' },
-    comm:    { name:'Commentary',       h:'20f17bf2575aa95b36e97732ea3ab3b1fa43e0d040916d9b685edcee11a4d94d' }
+    mod:     { name:'Moderator tools',  h:'' },
+    pay:     { name:'Payments',         h:'5344610fb01a3b700e55cd74e64b9dc22edff0d875fe75c52e2983b1009aa251' },
+    desk:    { name:'Match Desk',       h:'35e6f61ebab0ff701c7f9c701b9291e38c160f78642b65827f0259cd9ab82142' },
+    control: { name:'Control room',     h:'8abdee0c256f0eb96f5afe7946e716798ca096aef3a6c1f25c42ed48acd26fec' },
+    comm:    { name:'Commentary',       h:'c7b61e646c4867eb0ba0db7d917c242d6e3facc34453f9b313bbb724d7d518ae' }
   };
   const KEY = 'agni5-staff2';
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-  const roles = () => Object.keys(ROLES).filter(r => read().includes(ROLES[r].h));
+  const roles = () => Object.keys(ROLES).filter(r => ROLES[r].h && read().includes(ROLES[r].h));
   window.agniRoleNames = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, v.name]));
   window.agniRoles = roles;
   /* the Match Desk and Control room passwords each open both: whoever runs the matches can also fix the schedule, events and teams */
@@ -25,8 +26,8 @@
   window.agniAny = () => roles().length > 0;
   /* returns the role the password opens, or null */
   window.agniUnlock = async code => {
-    const h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(code).trim().toUpperCase())));
-    const role = Object.keys(ROLES).find(r => ROLES[r].h === h);
+    const h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(code).toUpperCase().replace(/[\s\-_]/g, ''))));
+    const role = Object.keys(ROLES).find(r => ROLES[r].h && ROLES[r].h === h);
     if (!role) return null;
     const have = read(); if (!have.includes(h)) have.push(h);
     try { localStorage.setItem(KEY, JSON.stringify(have)); } catch (e) { /* ignore */ }

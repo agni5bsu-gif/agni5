@@ -1059,7 +1059,7 @@ const orgPage = () => `
     <div class="wrap">
       <div class="stools">${STAFF_TOOLS.map(([k, n, d, href]) => {
         const has = window.agniHas(k);
-        const inner = `<b>${n}</b><span>${d}</span>${has ? '' : '<small>Needs its own password</small>'}`;
+        const inner = `<b>${n}</b><span>${d}</span>${has ? '' : `<small>${k === 'mod' ? 'Master password only' : 'Needs its own password'}</small>`}`;
         return !has ? `<div class="stool locked">${inner}</div>`
           : href ? `<a class="stool" href="${href}">${inner}<i aria-hidden="true">›</i></a>`
           : `<button class="stool" type="button" data-act="to-mod">${inner}<i aria-hidden="true">›</i></button>`;
