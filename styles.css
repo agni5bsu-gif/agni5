@@ -1090,3 +1090,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;   
 .album-tab:hover{color:var(--bone)}
 .mo-add{margin-bottom:8px}
 .mo-add input[type=file]{width:100%}
+
+/* photo grid: fill the last row whatever number of tiles there are; tall photos keep faces in view */
+.mtile > img,.mface img{object-position:50% 30%}
+.mtiles[data-n="4"] .mtile:last-child img,.mtiles[data-n="2"] .mtile:last-child img{object-position:50% 16%}
+@media (min-width:761px){
+  .mtiles[data-n="2"] .mtile:last-child,.mtiles[data-n="4"] .mtile:last-child{grid-column:span 3}
+  .mtiles[data-n="5"] .mtile:last-child{grid-column:span 2}
+}
+@media (max-width:760px){
+  .mtiles[data-n="3"] .mtile:last-child,.mtiles[data-n="5"] .mtile:last-child{grid-column:auto}
+}

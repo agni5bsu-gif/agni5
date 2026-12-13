@@ -211,15 +211,16 @@ const saveMO = () => { try { localStorage.setItem(MKEY, JSON.stringify(MO)); ret
 const BASE_GALLERY = GALLERY.slice();
 function syncGallery() {
   GALLERY.length = 0;
-  GALLERY.push(...BASE_GALLERY, ...MO.filter(m => m.status === 'ok' && m.src).map(m => ({ src:m.src, c:m.c || (m.album === 'past' ? (m.ed || 'Past Agni') : `Sent in by ${m.by}, ${m.batch}`), cat: m.album === 'past' ? 'past' : 'moments', album: m.album === 'past' ? 'past' : 'now', ed: m.ed || '', sub:m.id })));
+  GALLERY.push(...BASE_GALLERY, ...MO.filter(m => m.status === 'ok' && m.src).map(m => ({ src:m.src, c:m.c || (m.album === 'past' ? (m.ed || 'Past Agni') : `Sent in by ${m.by}, ${m.batch}`), cat: m.cat || (m.album === 'past' ? 'past' : 'moments'), album: m.album === 'past' ? 'past' : 'now', ed: m.ed || '', sub:m.id })));
 }
 syncGallery();
 const gsrc = g => g.src || `photos/${g.f}.jpg`;
 const TILES = 6;
+/* home photo grid: the big tile rotates the class photos, then one tile per event type, each rotating its own photos */
 function tileSets() {
-  const sets = Array.from({ length:TILES }, () => []);
-  GALLERY.forEach((g, i) => sets[i % TILES].push(i));
-  return sets;
+  const idx = test => GALLERY.map((g, i) => test(g) ? i : -1).filter(i => i >= 0);
+  const known = ['class', ...CATS.map(c => c.id)];
+  return [idx(g => g.cat === 'class'), ...CATS.map(c => idx(g => g.cat === c.id)), idx(g => !known.includes(g.cat))];
 }
 const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
 let metroGen = 0;
@@ -298,7 +299,7 @@ const momentsReview = () => {
       <p class="muted" style="margin:-4px 0 12px;font-size:14.5px">These go straight up on the site, no review. Use it for past Agni highlights too.</p>
       <div class="filters" style="margin:0">
         <div class="field"><label for="ma-album">Album</label><select id="ma-album" name="album"><option value="past">Past Agni highlights</option><option value="now">Agni 5.0</option></select></div>
-        <div class="field" id="ma-edf"><label for="ma-ed">Which Agni?</label><select id="ma-ed" name="ed">${PAST_EDITIONS.map(e => `<option>${e}</option>`).join('')}<option value="">Not sure</option></select></div>
+        <div class="field"><label for="ma-cat">Event type</label><select id="ma-cat" name="cat">${CATS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="class">Class / group photo</option></select></div>
       </div>
       <div class="field"><label for="ma-files">Photos (up to 10 at a time)</label><input id="ma-files" name="files" type="file" accept="image/*" multiple><span class="err">Add at least one photo.</span></div>
       <div class="field"><label for="ma-c">Caption (optional, used for all of them)</label><input id="ma-c" name="c" maxlength="90" placeholder="MD7 lifting the trophy"></div>
@@ -401,7 +402,7 @@ V.home = () => {
   <section class="band soot">
     <div class="wrap">
       ${sh('Agni moments', ['gallery', 'Open the gallery'])}
-      ${GALLERY.length ? `<div class="mtiles">${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
+      ${GALLERY.length ? `<div class="mtiles" data-n="${tileSets().filter(t => t.length).length}">${momentTiles()}</div>` : '<p class="empty">No photos yet. They show up here as the fest happens.</p>'}
       <div class="send-row"><button class="btn ghost plain" type="button" data-act="moment-send"><span>Send us your photos</span></button><span class="muted">Took photos at Agni? Send them in. Moderators check each one first.</span></div>
     </div>
   </section>
@@ -984,13 +985,7 @@ function qList() {
 /* two albums: this year's photos, and highlights from earlier Agni fests (sorted by edition) */
 const PAST_EDITIONS = ['Agni 4.0', 'Agni 3.0', 'Agni 2.0', 'Agni 1.0'];
 const inAlbum = g => (g.album || 'now') === ui.galAlbum;
-function galFilters() {
-  const list = GALLERY.filter(inAlbum);
-  if (ui.galAlbum === 'now') return catChips('galCat', ui.galCat, list);
-  const eds = [...PAST_EDITIONS.filter(e => list.some(g => g.ed === e)), ...(list.some(g => !PAST_EDITIONS.includes(g.ed)) ? ['Other'] : [])];
-  return eds.length > 1 ? [['all', 'All', list.length], ...eds.map(e => [e, e, list.filter(g => e === 'Other' ? !PAST_EDITIONS.includes(g.ed) : g.ed === e).length])]
-    .map(([v, n, k]) => `<button class="chip" type="button" data-act="chip" data-k="galEd" data-v="${esc(v)}" aria-pressed="${ui.galEd === v}">${esc(n)}<span class="n">${k}</span></button>`).join('') : '';
-}
+function galFilters() { return catChips('galCat', ui.galCat, GALLERY.filter(inAlbum)); }
 function galBody() {
   const has = galList().length;
   return `<div class="chips" role="group" aria-label="Filter" style="margin-bottom:22px">${galFilters()}</div>
@@ -1004,9 +999,7 @@ V.gallery = () => `
       <div id="galBody">${galBody()}</div>
     </div>
   </section>`;
-const galList = () => GALLERY.map((g, i) => ({ g, i })).filter(({ g }) => inAlbum(g) && (ui.galAlbum === 'now'
-  ? ui.galCat === 'all' || g.cat === ui.galCat
-  : ui.galEd === 'all' || (ui.galEd === 'Other' ? !PAST_EDITIONS.includes(g.ed) : g.ed === ui.galEd)));
+const galList = () => GALLERY.map((g, i) => ({ g, i })).filter(({ g }) => inAlbum(g) && (ui.galCat === 'all' || g.cat === ui.galCat));
 const galHtml = () => galList().map(({ g, i }) => `<figure data-act="lightbox" data-i="${i}" role="button" tabindex="0" aria-label="Open photo: ${esc(g.c)}"><div class="ph" data-label="${esc(g.c)}"><img src="${esc(gsrc(g))}" alt="${esc(g.c)}" loading="lazy" decoding="async"></div><figcaption>${esc(g.c)}</figcaption></figure>`).join('');
 
 /* organiser demo */
@@ -1357,7 +1350,6 @@ document.addEventListener('input', ev => {
   if (t.closest('form[data-form]')) t.closest('.field')?.classList.remove('bad');
 });
 document.addEventListener('change', ev => {
-  if (ev.target.id === 'ma-album') { $('#ma-edf').hidden = ev.target.value !== 'past'; return; }
   const t = ev.target, a = t.dataset.actChange;
   if (t.dataset.w && t.tagName === 'SELECT') {
     W[t.dataset.w] = t.value; delete W.errors.slot; delete W.errors.batch; t.closest('.field')?.classList.remove('bad');
@@ -1386,10 +1378,10 @@ document.addEventListener('submit', ev => {
   if (kind === 'mo-add') {
     const fd = new FormData(f), files = [...$('#ma-files').files].filter(x => x.type.startsWith('image/')).slice(0, 10);
     if (markBad(f, files.length ? [] : ['ma-files'])) return;
-    const album = fd.get('album') === 'now' ? 'now' : 'past', ed = album === 'past' ? (fd.get('ed') || '') : '', c = (fd.get('c') || '').trim();
+    const album = fd.get('album') === 'now' ? 'now' : 'past', cat = fd.get('cat') || '', ed = '', c = (fd.get('c') || '').trim();
     f.querySelector('button[type=submit]').disabled = true;
     Promise.all(files.map(shrinkImage)).then(srcs => {
-      srcs.filter(Boolean).forEach((src, k) => MO.push({ id:`m${Date.now()}${k}`, src, c, by:'Organisers', batch:'MD10', status:'ok', album, ed, t:Date.now() }));
+      srcs.filter(Boolean).forEach((src, k) => MO.push({ id:`m${Date.now()}${k}`, src, c, by:'Organisers', batch:'MD10', status:'ok', album, cat, ed, t:Date.now() }));
       const ok = saveMO(); syncGallery(); renderOrg();
       toast(ok ? `${srcs.filter(Boolean).length} photo${srcs.length === 1 ? '' : 's'} added to ${album === 'past' ? 'Past Agni highlights' : 'Agni 5.0'}.` : 'Couldn’t save. Try fewer photos at a time.');
     });

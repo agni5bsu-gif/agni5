@@ -110,7 +110,18 @@ const VOLUNTEER_ROLES = [
 ];
 
 /* Gallery photos the organisers add themselves (file names in /photos). Photos people send in are added on top. */
-const GALLERY = [];
+const GALLERY = [
+  /* class photos: these two take turns in the big tile on the home page */
+  { f:'past/class-1', c:'The Agni family', cat:'class', album:'past' },
+  { f:'past/class-2', c:'The Agni family', cat:'class', album:'past' },
+  /* past highlights, by event type */
+  { f:'past/night-crowd', c:'Cheering from the stands', cat:'cultural', album:'past' },
+  { f:'past/sports-trophy-sand', c:'Champions on the sand', cat:'sports', album:'past' },
+  { f:'past/football-champions', c:'Football champions', cat:'sports', album:'past' },
+  { f:'past/trophies-boulevard', c:'The trophies on Batumi Boulevard', cat:'sports', album:'past' },
+  { f:'past/chess-winners', c:'Chess winners', cat:'games', album:'past' },
+  { f:'past/bowling-team', c:'Bowling night', cat:'games', album:'past' }
+];
 
 const SPONSOR_TIERS = [
   { id:'title', name:'Title sponsor', avail:'1 available', perks:'Your name beside the Agni flame, the top banner on every page, and a stage mention each night' },
