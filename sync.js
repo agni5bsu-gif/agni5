@@ -16,17 +16,17 @@
   /* Which parts of each saved object are lists of separate items.
      'id field' = the item's own id; '#map' = an object whose keys are the ids; '' = the whole value is a list. */
   const COLL = {
-    'agni5-demo-v2':    { entries:'code', questions:'id', anns:'id' },
+    'agni5-demo-v2':    { entries:'code', questions:'id', anns:'id', vols:'id', results:'ev' },
     'agni5-moments-v1': { '':'id' },
     'agni5-pay-v1':     { marks:'#map' },
     'agni5-comm-v1':    { lines:'id' },
-    'agni5-ctrl-v1':    { m:'#map', sched:'#map', events:'#map' },
+    'agni5-ctrl-v1':    { m:'#map', sched:'#map', events:'#map', extra:'id', add:'id', results:'ev', adj:'t' },
     'agni5-match-v1':   { draws:'#map', checked:'#map', published:'#map' },
     'agni5-snap-v1':    {}
   };
   const SHARED = Object.keys(COLL);
   const LOCAL_ONLY = { 'agni5-pay-v1':['cat'] };               // per-phone settings that stay on the phone
-  const NEWEST_FIRST = { 'agni5-demo-v2':['entries', 'questions', 'anns'], 'agni5-comm-v1':['lines'] };
+  const NEWEST_FIRST = { 'agni5-demo-v2':['entries', 'questions', 'anns', 'vols'], 'agni5-comm-v1':['lines'] };
   const SEP = '::';
   const POLL_MS = 4000;
 

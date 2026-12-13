@@ -28,7 +28,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /* ---------------- state ---------------- */
 const KEY = 'agni5-demo-v2';
 const SEED_ENTRIES = [];
-const freshSaved = () => ({ v:2, entries:structuredClone(SEED_ENTRIES), extraEnrolled:0, extraVols:0, seq:47,
+const freshSaved = () => ({ v:2, entries:structuredClone(SEED_ENTRIES), extraEnrolled:0, extraVols:0, vols:[], seq:47,
   anns:structuredClone(ANNOUNCEMENTS), questions:structuredClone(QUESTIONS), results:structuredClone(RESULTS).map((r, i) => ({ ...r, t:i })), leads:0 });
 let S = freshSaved();
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 2) S = Object.assign(freshSaved(), s); } catch (e) { /* storage blocked: keep in memory */ }
@@ -56,8 +56,9 @@ readCtrl();
 const ctrlled = id => !!C.m[id];
 let demoBump = 0;                 // other people enrolling while you watch (demo)
 
-const enrolledTotal = () => FEST.enrolledBase + S.extraEnrolled + demoBump;
-const volTotal = () => FEST.volunteersBase + S.extraVols;
+/* counted from the shared entries list, so every phone shows the same number */
+const enrolledTotal = () => FEST.enrolledBase + S.entries.filter(x => x.status !== 'rejected').reduce((a, x) => a + ((x.members && x.members.length) || 1), 0) + demoBump;
+const volTotal = () => FEST.volunteersBase + (S.vols || []).length;
 const matchById = id => M.find(m => m.id === id);
 
 /* sample entries spread across batches, so counts, slot limits and "batches entered" agree */
@@ -372,10 +373,10 @@ V.home = () => {
       </div>
     </div>
     <div class="stats"><div class="stats-in">
-      <div class="stat big"><b data-count="enrolled">${enrolledTotal()}</b><span>people enrolled so far</span><span class="bump" id="bump" aria-hidden="true">+1</span></div>
+      <div class="stat big"><b data-count="enrolled">${enrolledTotal()}</b><span>enrolled so far</span><span class="bump" id="bump" aria-hidden="true">+1</span></div>
       <div class="stat"><b>${BATCHES.length}</b><span>batches competing</span></div>
       <div class="stat"><b>${EVENTS.length}</b><span>events</span></div>
-      <div class="stat"><b data-count="vols">${volTotal()}</b><span>volunteers signed up</span></div>
+      <div class="stat"><b data-count="vols">${volTotal()}</b><span>signed up to volunteer</span></div>
     </div></div>
   </section>
 
@@ -458,9 +459,9 @@ function evGrid() {
   const list = EVENTS.filter(e => (ui.evCat === 'all' || e.cat === ui.evCat) && (!q || e.name.toLowerCase().includes(q) || e.venue.toLowerCase().includes(q)));
   return list.length ? list.map(evCard).join('') : `<p class="empty" style="grid-column:1/-1">No events match “${esc(ui.evQ)}”. Try another word or category.</p>`;
 }
-function catChips(key, cur, src) {
+function catChips(key, cur, src, hideEmpty) {
   const all = `<button class="chip" type="button" data-act="chip" data-k="${key}" data-v="all" aria-pressed="${cur === 'all'}">All<span class="n">${src.length}</span></button>`;
-  return all + CATS.map(c => `<button class="chip" type="button" data-act="chip" data-k="${key}" data-v="${c.id}" aria-pressed="${cur === c.id}">${esc(c.name)}<span class="n">${src.filter(x => x.cat === c.id).length}</span></button>`).join('');
+  return all + CATS.filter(c => !hideEmpty || c.id === cur || src.some(x => x.cat === c.id)).map(c => `<button class="chip" type="button" data-act="chip" data-k="${key}" data-v="${c.id}" aria-pressed="${cur === c.id}">${esc(c.name)}<span class="n">${src.filter(x => x.cat === c.id).length}</span></button>`).join('');
 }
 const pageHead = (title, sub) => `<header class="page-head"><div class="wrap"><h1 tabindex="-1">${title}</h1><p>${sub}</p></div></header>`;
 
@@ -925,7 +926,7 @@ function wizReset(ev = null) {
 /* volunteer */
 let volDone = null;
 V.volunteer = () => `
-  ${pageHead('Volunteer', `Agni runs on volunteers. ${volTotal()} people have signed up so far. Pick what you’d like to do and when you’re free.`)}
+  ${pageHead('Volunteer', `Agni runs on volunteers. ${volTotal() === 1 ? '1 person has' : volTotal() + ' people have'} signed up so far. Pick what you’d like to do and when you’re free.`)}
   <section class="band">
     <div class="wrap duo">
       <div id="volBox">${volDone ? volThanks() : volForm()}</div>
@@ -966,6 +967,24 @@ function volThanks() {
     <button class="btn ghost plain" type="button" data-act="vol-again"><span>Sign up someone else</span></button></div>`;
 }
 
+/* moderator tools: everyone who signed up to volunteer */
+let volArm = '';
+function volsReview() {
+  const vs = S.vols || [];
+  const wa = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 9 ? `https://wa.me/${d}` : ''; };
+  const ago = t => t ? new Date(t).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '';
+  return `<p class="muted" style="margin:-6px 0 16px;font-size:15px">Everyone who signed up on the Volunteer page. Only moderators can open this.</p>
+    ${vs.length ? `<button class="btn ghost btn-sm plain" type="button" data-act="vols-copy" style="margin-bottom:14px"><span>Copy the list</span></button>` : ''}
+    <h3>Signed up <span class="muted" style="font-weight:500">· ${vs.length}</span></h3>
+    ${vs.length ? `<div class="mrev-list">${vs.map(v => `<div class="plate" style="margin:0 0 10px;padding:14px 16px">
+      <b>${esc(v.name)}</b> <span class="muted">· ${esc(v.batch)}${v.at ? ' · ' + ago(v.at) : ''}</span><br>
+      ${wa(v.phone) ? `<a href="${wa(v.phone)}" target="_blank" rel="noopener">${esc(v.phone)}</a>` : esc(v.phone || '')}
+      <div class="muted" style="font-size:14.5px;margin-top:4px">${esc((v.roles || []).join(', '))} · ${esc((v.days || []).join(', '))}</div>
+      ${v.note ? `<div style="font-size:14.5px;margin-top:4px">“${esc(v.note)}”</div>` : ''}
+      <button class="btn ghost btn-sm plain" type="button" data-act="vol-del" data-id="${esc(v.id)}" style="margin-top:8px"><span>${volArm === v.id ? 'Tap again to remove' : 'Remove'}</span></button>
+    </div>`).join('')}</div>` : '<p class="empty">No one has signed up yet.</p>'}`;
+}
+
 /* support */
 let supportEv = '';
 V.support = () => `
@@ -1002,7 +1021,7 @@ function qList() {
 /* two albums: this year's photos, and highlights from earlier Agni fests (sorted by edition) */
 const PAST_EDITIONS = ['Agni 4.0', 'Agni 3.0', 'Agni 2.0', 'Agni 1.0'];
 const inAlbum = g => (g.album || 'now') === ui.galAlbum;
-function galFilters() { return catChips('galCat', ui.galCat, GALLERY.filter(inAlbum)); }
+function galFilters() { return catChips('galCat', ui.galCat, GALLERY.filter(inAlbum), true); }  // only categories that have photos
 function galBody() {
   const has = galList().length;
   return `<div class="chips" role="group" aria-label="Filter" style="margin-bottom:22px">${galFilters()}</div>
@@ -1028,7 +1047,7 @@ V.organiser = () => window.agniAny && window.agniAny() ? orgPage() : `
   ${pageHead('Staff', 'For the Agni organising team. Enter the password for your job.')}
   <section class="band"><div class="wrap" style="max-width:420px"><div class="plate">${staffForm('Staff password', 'Unlock')}</div></div></section>`;
 const STAFF_TOOLS = [
-  ['mod', 'Moderator tools', 'All entries, photo review, announcements and questions', null],
+  ['mod', 'Moderator tools', 'All entries, volunteers, photo review, announcements and questions', null],
   ['pay', 'Payments', 'Mark who has paid, per category', 'pay.html'],
   ['desk', 'Match Desk', 'Draw matchups, run brackets, stage running order', 'desk.html'],
   ['control', 'Control room', 'Live scores, schedule changes, leaderboard', 'control.html'],
@@ -1054,7 +1073,7 @@ const orgPage = () => `
   ${window.agniHas('mod') ? `<section class="band soot" id="modtools">
     <div class="wrap">
       ${sh('Moderator tools')}
-      <div class="org-tabs chips" role="group" aria-label="Section">${[['list', 'All entries'], ['moments', 'Photo review'], ['admin', 'Announcements and questions']].map(([k, n]) => `<button class="chip" type="button" data-act="org-tab" data-v="${k}" aria-pressed="${ui.orgTab === k}">${n}</button>`).join('')}</div>
+      <div class="org-tabs chips" role="group" aria-label="Section">${[['list', 'All entries'], ['vols', 'Volunteers'], ['moments', 'Photo review'], ['admin', 'Announcements and questions']].map(([k, n]) => `<button class="chip" type="button" data-act="org-tab" data-v="${k}" aria-pressed="${ui.orgTab === k}">${n}</button>`).join('')}</div>
       <div id="orgBox">${orgHtml()}</div>
     </div>
   </section>` : ''}`;
@@ -1068,9 +1087,10 @@ const QUICK = {
 const SCORING = { 'Goal':1, 'Round won':1, 'Basket':1, 'Three-pointer':2, 'Pull won':1 };
 function orgHtml() {
   if (ui.orgTab === 'moments') return momentsReview();
+  if (ui.orgTab === 'vols') return volsReview();
   if (ui.orgTab === 'list') {
     const rows = listRows(), people = rows.reduce((a, x) => a + x.members.length, 0);
-    return `<p class="muted" style="margin:-6px 0 16px;font-size:15px">Everyone who has enrolled, in one place. Only moderators can open this; on the real site it’s the same list as the private Google Sheet.</p>
+    return `<p class="muted" style="margin:-6px 0 16px;font-size:15px">Everyone who has enrolled, in one place. Only moderators can open this. Copy the list to paste it into Excel or Google Sheets.</p>
       <div class="filters list-filters">
         <div class="field"><label for="lB">Batch</label><select id="lB" data-act-change="list-b"><option value="all">All batches</option>${BATCHES.map(b => `<option${b === ui.listB ? ' selected' : ''}>${b}</option>`).join('')}</select></div>
         <div class="field"><label for="lE">Event</label><select id="lE" data-act-change="list-e"><option value="all">All events</option>${EVENTS.map(e => `<option value="${e.id}"${e.id === ui.listE ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></div>
@@ -1304,6 +1324,16 @@ const A = {
   'mo-no': el => { MO = MO.filter(x => x.id !== el.dataset.id); saveMO(); syncGallery(); renderOrg(); toast('Removed.'); },
   'tick-off': () => { tickHidden = true; try { sessionStorage.setItem('agni5-tick', 'off'); } catch (e) {} renderTicker(); toast('Ticker hidden. Live commentary is still in the menu.'); },
   'comm-ev': el => { commEv = el.dataset.v; renderComm(true); $(`[data-act="comm-ev"][data-v="${CSS.escape(commEv)}"]`)?.focus(); },
+  'vol-del': el => {
+    const id = el.dataset.id;
+    if (volArm !== id) { volArm = id; renderOrg(); return; }
+    volArm = ''; S.vols = (S.vols || []).filter(v => v.id !== id); save(); renderOrg(); toast('Removed from the volunteer list.');
+  },
+  'vols-copy': async () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['Name', 'Batch', 'Phone', 'Roles', 'Free', 'Note'].join('\t'), ...(S.vols || []).map(v => [v.name, v.batch, v.phone, (v.roles || []).join(', '), (v.days || []).join(', '), v.note || ''].map(q).join('\t'))];
+    try { await navigator.clipboard.writeText(lines.join('\n')); toast('Copied. Paste it into Excel or Google Sheets.'); } catch (e) { toast('Copy is blocked here.'); }
+  },
   'copy-csv': async () => {
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [['Code', 'Name', 'Team', 'Players', 'Batch', 'Event', 'Phone', 'Payment', 'Status'].join('\t'),
@@ -1417,7 +1447,7 @@ document.addEventListener('submit', ev => {
       srcs.filter(Boolean).forEach((src, k) => MO.push({ ...base, id:`m${Date.now()}${k}`, src }));
       if (link) MO.push({ ...base, id:`m${Date.now()}l`, link });
       const ok = saveMO();
-      $('#modalBody').innerHTML = `<div class="plate hot" style="margin:0"><h2 id="modalTitle" class="plate-title" tabindex="-1" style="margin-top:0">Thanks, ${esc(base.by.split(' ')[0])}!</h2><p class="muted" style="margin:0">${ok ? 'Your photos are with the moderators. If they’re picked, they’ll show up in Agni moments.' : 'Those photos were too big to keep in this demo. On the real site they upload straight to the Agni drive.'}</p><p class="muted" style="font-size:14px;margin:12px 0 0">Demo: open Staff → Moderator tools → Photo review to approve them.</p></div>`;
+      $('#modalBody').innerHTML = `<div class="plate hot" style="margin:0"><h2 id="modalTitle" class="plate-title" tabindex="-1" style="margin-top:0">Thanks, ${esc(base.by.split(' ')[0])}!</h2><p class="muted" style="margin:0">${ok ? 'Your photos are with the moderators. If they’re picked, they’ll show up in Agni moments.' : 'Those photos were too big to send. Try fewer at a time, or paste a Google Drive link instead.'}</p></div>`;
       $('#modalTitle').focus();
     });
   }
@@ -1430,7 +1460,9 @@ document.addEventListener('submit', ev => {
     if (!fd.getAll('day').length) bad.push('v-days');
     if (markBad(f, bad)) return;
     volDone = { name: fd.get('name').trim(), batch: fd.get('batch'), roles: fd.getAll('role').map(r => VOLUNTEER_ROLES.find(x => x.id === r).name), days: fd.getAll('day').map(d => ({ weekdays:'Weekdays', weekends:'Weekends', evenings:'Evenings' }[d] || d)) };
-    S.extraVols += 1; save();
+    S.vols = S.vols || [];
+    S.vols.unshift({ id:'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:volDone.name, batch:volDone.batch, phone:(fd.get('phone') || '').trim(), roles:volDone.roles, days:volDone.days, note:(fd.get('note') || '').trim(), at:Date.now() });
+    save();
     $('#volBox').innerHTML = volThanks(); $('#volBox h2').focus({ preventScroll:true }); $('#volBox').scrollIntoView({ block:'start', behavior: reduced ? 'auto' : 'smooth' });
     toast('Thanks for volunteering!');
   }
@@ -1597,12 +1629,17 @@ function applyCtrl() {
     Object.assign(m, o ? { day: o.day !== undefined ? o.day : m.base.day, time: o.time || m.base.time, venue: o.venue || m.base.venue } : m.base);
   });
 }
+/* what the website shows right now, for the Control room's leaderboard. Written only when it changes,
+   so visitors' phones don't send the same thing to the database every few seconds */
 function snapshot() {
   try {
-    localStorage.setItem(SNAPKEY, JSON.stringify({ t:Date.now(),
+    const body = JSON.stringify({
       matches: M.map(m => ({ id:m.id, ev:m.ev, round:m.round, a:m.a, b:m.b, sa:m.sa, sb:m.sb, status:m.status, clock:m.clock, day:m.day, time:m.time, venue:m.venue, feed:(m.feed || []).slice(0, 12) })),
       sched: schedItems().map(i => ({ key:i.key, day:i.day, time:i.time, title:i.title, venue:i.venue, cat:i.cat, note:i.note || '', was:i.was || '' })),
-      table: standings().map(r => ({ b:r.b, pts:r.pts, g:r.g, s:r.s, b3:r.b3, ev:r.ev, adj:r.adj })) }));
+      table: standings().map(r => ({ b:r.b, pts:r.pts, g:r.g, s:r.s, b3:r.b3, ev:r.ev, adj:r.adj })) });
+    let old = null; try { old = JSON.parse(localStorage.getItem(SNAPKEY)); } catch (e) { /* ignore */ }
+    if (old) { delete old.t; if (JSON.stringify(old) === body) return; }
+    localStorage.setItem(SNAPKEY, JSON.stringify({ t:Date.now(), ...JSON.parse(body) }));
   } catch (e) { /* ignore */ }
 }
 function rerenderFromCtrl() {
