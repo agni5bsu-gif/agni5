@@ -222,7 +222,19 @@ function tileSets() {
   const known = ['class', ...CATS.map(c => c.id)];
   return [idx(g => g.cat === 'class'), ...CATS.map(c => idx(g => g.cat === c.id)), idx(g => !known.includes(g.cat))];
 }
-const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
+const momentTiles = () => tileSets().filter(set => set.length).map((set, k) => `<button class="mtile" type="button" data-act="mtile" data-slides="${set.join(',')}" data-cur="${set[0]}" aria-label="Open photo: ${esc(GALLERY[set[0]].c)}"><img src="${esc(gsrc(GALLERY[set[0]]))}" data-g="${set[0]}" alt="" loading="${k < 3 ? 'eager' : 'lazy'}" decoding="async"></button>`).join('');
+/* crop each tile around its photo's focus point (fx, fy in data.js), whatever the tile's shape */
+const NAT = {};   // photo -> its natural size, learned when it first loads
+function focusImg(img) {
+  const g = GALLERY[+img.dataset.g], host = img.closest('.mtile'); if (!g || !host) return;
+  const n = NAT[img.getAttribute('src')] || (img.naturalWidth ? [img.naturalWidth, img.naturalHeight] : null); if (!n) return;
+  NAT[img.getAttribute('src')] = n;
+  const bw = host.clientWidth, bh = host.clientHeight, k = Math.max(bw / n[0], bh / n[1]), dw = n[0] * k, dh = n[1] * k;
+  const clamp = (v, lo) => Math.min(0, Math.max(lo, v));
+  img.style.objectPosition = `${clamp(bw / 2 - (g.fx ?? .5) * dw, bw - dw).toFixed(1)}px ${clamp(bh / 2 - (g.fy ?? .45) * dh, bh - dh).toFixed(1)}px`;
+}
+document.addEventListener('load', e => { if (e.target.matches && e.target.matches('.mtile img[data-g]')) focusImg(e.target); }, true);
+addEventListener('resize', () => $$('.mtile img[data-g]').forEach(focusImg));
 let metroGen = 0;
 function startMetro() {
   const gen = ++metroGen;
@@ -239,9 +251,9 @@ function startMetro() {
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const order = dir === 'rtl' ? cols - 1 - c : v ? rows - 1 - r : c, dly = n > 1 ? Math.round(order * SWEEP / (n - 1)) : 0;
         const css = `width:${cols * 100}%;height:${rows * 100}%;left:${-c * 100}%;top:${-r * 100}%`;
-        html += `<span class="mblk" style="left:${c * 100 / cols}%;top:${r * 100 / rows}%;width:${100 / cols}%;height:${100 / rows}%;--flip:${axis};--dly:${dly}ms"><span class="mblk-in"><span class="mface"><img src="${esc(gsrc(GALLERY[ids[fi]]))}" alt="" style="${css}"></span><span class="mface back"><img src="${esc(gsrc(GALLERY[ids[bi]]))}" alt="" style="${css}"></span></span></span>`;
+        html += `<span class="mblk" style="left:${c * 100 / cols}%;top:${r * 100 / rows}%;width:${100 / cols}%;height:${100 / rows}%;--flip:${axis};--dly:${dly}ms"><span class="mblk-in"><span class="mface"><img src="${esc(gsrc(GALLERY[ids[fi]]))}" data-g="${ids[fi]}" alt="" style="${css}"></span><span class="mface back"><img src="${esc(gsrc(GALLERY[ids[bi]]))}" data-g="${ids[bi]}" alt="" style="${css}"></span></span></span>`;
       }
-      stage.classList.remove('flip', 'seam'); stage.innerHTML = html;
+      stage.classList.remove('flip', 'seam'); stage.innerHTML = html; $$('img[data-g]', stage).forEach(focusImg);
     };
     const turn = () => {
       if (gen !== metroGen || !host.isConnected) return;
