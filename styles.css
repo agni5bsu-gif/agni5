@@ -1073,3 +1073,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;   
 @media (max-width:700px){
   body::after{background:radial-gradient(ellipse 85% 62% at 50% 50%,rgba(8,5,12,.78) 0%,rgba(8,5,12,.68) 42%,rgba(8,5,12,.3) 75%,rgba(8,5,12,0) 100%)}
 }
+
+/* category photos from the fest: keep the faces in frame on tall (laptop) and short (phone) cards */
+.cat .ph img[src*="cat-sports"]{object-position:50% 36%}
+.cat .ph img[src*="cat-games"]{object-position:50% 40%}
+@media (max-width:520px){
+  .cat .ph img[src*="cat-sports"]{object-position:50% 47%}
+  .cat .ph img[src*="cat-games"]{object-position:50% 54%}
+}

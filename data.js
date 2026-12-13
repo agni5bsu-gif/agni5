@@ -30,8 +30,8 @@ const POINTS = { g: 10, s: 6, b: 3, entry: 1 };
 const CATS = [
   { id: 'cultural', name: 'Cultural', blurb: 'Sing, dance, play or act on the open stage', photo: 'crowd' },
   { id: 'esports',  name: 'Esports',  blurb: 'Battles on the big screen', photo: 'esports-2' },
-  { id: 'sports',   name: 'Sports',   blurb: 'Out on the ground and the court', photo: 'sport-2' },
-  { id: 'games',    name: 'Small games', blurb: 'Brains, boards and quick hands', photo: 'chess' }
+  { id: 'sports',   name: 'Sports',   blurb: 'Out on the ground and the court', photo: 'cat-sports' },
+  { id: 'games',    name: 'Small games', blurb: 'Brains, boards and quick hands', photo: 'cat-games' }
 ];
 
 /* The starting list of events (a small test set). Organisers add, edit and remove events in the
