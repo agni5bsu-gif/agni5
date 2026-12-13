@@ -17,9 +17,9 @@ const FEST = {
 /* Payments: after enrolling, students message the collector for their event's category on WhatsApp.
    wa = number in international format, digits only (995 = Georgia). PLACEHOLDERS: put the real numbers here. */
 const PAY_CONTACTS = {
-  esports:  { name:'Esports payments',  wa:'96878269142', show:'+968 7826 9142' },
-  sports:   { name:'Sports payments',   wa:'96878269142', show:'+968 7826 9142' },
-  games:    { name:'Small games payments', wa:'96878269142', show:'+968 7826 9142' }
+  esports:  { name:'Esports payments',  wa:'918304921044', show:'+91 83049 21044' },
+  sports:   { name:'Sports payments',   wa:'918304921044', show:'+91 83049 21044' },
+  games:    { name:'Small games payments', wa:'918304921044', show:'+91 83049 21044' }
 };
 
 const BATCHES = ['MD9','MD10','MD11','MD12','MD13','MD14','MD15','MD16','MD17','MD18','MD19'];
